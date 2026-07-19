@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Habit Tracker — Design Reference (canonical)</title>
+<style>
+  :root{
+    --bg:#0b0c0e; --socket:#1e2126; --line:#23262c; --text:#c9cdd4;
+    --dim-t:#5c626c; --faint:#282b31; --sheet:#14161a; --edon:#2c3038;
+    --c01:#e26a5f; --c02:#e2894c; --c03:#e0a94f; --c04:#d6c05c; --c05:#aec95f; --c06:#79c778; --c07:#5fc7b7;
+    --c08:#55bdd9; --c09:#6fa8e8; --c10:#8894ee; --c11:#9d8cf0; --c12:#ba7ee4; --c13:#d873c4; --c14:#e07a8b;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#000;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;padding:40px 16px 80px;display:flex;flex-direction:column;align-items:center}
+  .vtitle{font-size:11px;font-weight:600;color:var(--dim-t);text-transform:uppercase;letter-spacing:.12em;margin:34px 0 8px}
+  .caption{font-size:11.5px;color:var(--dim-t);line-height:1.55;margin-top:10px;max-width:390px}
+
+  .phone{width:390px;background:var(--bg);border:1px solid var(--line);border-radius:28px;padding:20px 16px 24px;position:relative}
+  .sheet{width:390px;background:var(--sheet);border:1px solid var(--line);border-radius:28px 28px 20px 20px;padding:10px 20px 20px;position:relative}
+  .grab{width:36px;height:4px;border-radius:2px;background:var(--faint);margin:0 auto 16px}
+
+  /* ---------- shared rendering vocabulary ---------- */
+  .cell{width:35px;height:35px;border-radius:50%;position:relative;background:var(--socket);flex-shrink:0}
+  .rest{background:transparent}
+  .rest::after{content:"";position:absolute;inset:0;margin:auto;width:6px;height:6px;border-radius:50%;background:var(--faint)}
+  .f100{background:var(--c)}
+  .f66{background:color-mix(in srgb,var(--c) 60%,var(--socket))}
+  .f50{background:color-mix(in srgb,var(--c) 48%,var(--socket))}
+  .f33{background:color-mix(in srgb,var(--c) 33%,var(--socket))}
+  .pill{height:35px;border-radius:999px;background:var(--socket);position:relative;flex-shrink:0}
+  .fade-r{border-top-right-radius:0;border-bottom-right-radius:0;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 20px),transparent)}
+  .fade-l{border-top-left-radius:0;border-bottom-left-radius:0;-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 20px),transparent)}
+  .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;color:rgba(201,205,212,.5)}
+  .num.d{color:rgba(0,0,0,.42)}
+  .numtd{position:absolute;top:0;bottom:0;left:146px;transform:translateX(-50%);display:flex;align-items:center;font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;color:rgba(201,205,212,.5)}
+
+  /* ---------- main view ---------- */
+  .apphdr{display:flex;align-items:baseline;justify-content:space-between;margin:4px 2px 20px}
+  .month{font-size:17px;font-weight:600}
+  .month span{color:var(--dim-t);font-weight:500}
+  .plus{width:30px;height:30px;border-radius:50%;background:var(--socket);color:var(--dim-t);font-size:18px;display:flex;align-items:center;justify-content:center;transform:translateY(6px)}
+  .hdr{display:flex;gap:8px;margin-left:60px;margin-bottom:14px}
+  .hd{width:35px;text-align:center;font-weight:500}
+  .hd .dl{font-size:10px;color:var(--dim-t);display:block;letter-spacing:.03em}
+  .hd .dn{font-size:11px;color:var(--dim-t);font-weight:600;display:block;margin-top:5px;line-height:18px;font-variant-numeric:tabular-nums}
+  .hd.today .dl{color:var(--text)}
+  .hd.today .dn{color:var(--bg);background:var(--text);border-radius:9px;width:22px;height:18px;margin:5px auto 0}
+  .row{display:flex;align-items:center;margin:9px 0}
+  .lbl{width:60px;font-size:10px;line-height:1.3;color:var(--dim-t);flex-shrink:0;padding-right:7px;text-align:left;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .days{display:flex;gap:8px;align-items:center;position:relative}
+
+  /* ---------- detail ---------- */
+  .nav{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 20px}
+  .btn{width:30px;height:30px;border-radius:50%;background:var(--socket);color:var(--dim-t);display:flex;align-items:center;justify-content:center}
+  .title{display:flex;align-items:center;margin:0 2px 20px}
+  .hname{font-size:22px;font-weight:600}
+  .sched{font-size:11px;color:var(--dim-t);margin-left:auto;text-align:right;line-height:1.4}
+  .stats{display:flex;align-items:flex-end;margin:0 2px 4px}
+  .bignum{font-size:44px;font-weight:700;line-height:1;color:var(--c);font-variant-numeric:tabular-nums}
+  .bigunit{font-size:11px;color:var(--dim-t);margin:0 0 5px 8px;line-height:1.3}
+  .side{margin-left:auto;display:flex;gap:22px;text-align:right}
+  .side .v{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+  .side .k{font-size:10px;color:var(--dim-t);margin-top:2px}
+  .dhdr{display:flex;gap:8px;margin:22px 0 6px 70px}
+  .dhdr .dl{width:34px;text-align:center;font-size:10px;color:var(--faint);font-weight:500}
+  .histhdr{font-size:10px;font-weight:600;color:var(--dim-t);text-transform:uppercase;letter-spacing:.12em;margin:14px 2px 10px}
+  .wk{display:flex;align-items:center;margin:8px 0}
+  .wlbl{width:70px;font-size:10px;color:var(--dim-t);flex-shrink:0;text-align:left;padding-right:10px;font-variant-numeric:tabular-nums}
+  .wk .days{gap:8px}
+  .wk .cell{width:34px;height:34px}
+
+  /* ---------- creation sheet ---------- */
+  .field{background:var(--socket);border-radius:999px;padding:12px 18px;font-size:15px;margin-bottom:18px}
+  .field.ph{color:var(--dim-t)}
+  .picker{display:grid;grid-template-columns:repeat(7,36px);gap:11px;justify-content:center;margin-bottom:22px}
+  .sw{width:36px;height:36px;border-radius:50%;position:relative}
+  .sw.sel{box-shadow:0 0 0 2px var(--sheet),0 0 0 4px var(--text)}
+  .sw.used::after{content:"";position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:var(--dim-t)}
+  .seg{display:flex;background:var(--socket);border-radius:999px;padding:3px;margin-bottom:12px}
+  .seg .s{flex:1;text-align:center;font-size:12px;color:var(--dim-t);padding:8px 0;border-radius:999px}
+  .seg .s.on{background:var(--edon);color:var(--text);font-weight:600}
+  .subseg{display:flex;background:var(--socket);border-radius:999px;padding:2px;margin-bottom:16px;width:100%}
+  .subseg .s{flex:1;text-align:center;font-size:11px;color:var(--dim-t);padding:7px 0;border-radius:999px}
+  .subseg .s.on{background:var(--edon);color:var(--text);font-weight:600}
+  .stepline{display:flex;align-items:center;font-size:13px;color:var(--dim-t);margin-bottom:14px}
+  .stepline .right{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .stepper{display:flex;align-items:center;background:var(--socket);border-radius:999px;height:34px}
+  .stepper .b{width:32px;height:34px;display:flex;align-items:center;justify-content:center;color:var(--dim-t);font-size:15px}
+  .stepper .v{min-width:30px;text-align:center;font-size:14px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+  .unit{background:var(--socket);border-radius:999px;padding:0 14px;height:34px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+  .unit span{color:var(--dim-t);font-size:9px}
+  .edhdr{display:flex;margin:0 0 5px;justify-content:center}
+  .edhdr .l{width:36px;text-align:center;font-size:10px;color:var(--dim-t)}
+  .edhdr .g{width:8px}.edhdr .eg{width:5px}
+  .editor{display:flex;align-items:center;justify-content:center;margin-bottom:6px}
+  .ecell{width:36px;height:36px;border-radius:50%;background:var(--edon);flex-shrink:0;position:relative}
+  .epill{height:36px;border-radius:999px;background:var(--edon);flex-shrink:0;position:relative}
+  .gap{width:8px;height:36px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+  .gap .h{width:2px;height:12px;border-radius:1px;background:var(--dim-t);opacity:.55}
+  .endgap{width:5px;height:36px;flex-shrink:0;display:flex;align-items:center}
+  .endgap .h{width:2px;height:12px;border-radius:1px;background:var(--dim-t);opacity:.55}
+  .edlbl{font-size:9.5px;color:var(--faint);text-align:center;margin-bottom:12px;letter-spacing:.04em}
+  .prevlbl{font-size:13px;color:var(--dim-t);margin:4px 0 10px}
+  .preview{background:var(--bg);border-radius:18px;padding:14px 12px;margin-bottom:18px}
+  .pv{display:flex;gap:8px;align-items:center;justify-content:center}
+  .pv+.pv{margin-top:8px}
+  .create{background:var(--text);color:var(--bg);border-radius:999px;text-align:center;font-size:14px;font-weight:600;padding:13px 0}
+
+  /* tokens table */
+  .tok{display:grid;grid-template-columns:repeat(7,44px);gap:10px;justify-content:center;margin:8px 0}
+  .tok .t{width:44px;text-align:center}
+  .tok .c{width:36px;height:36px;border-radius:50%;margin:0 auto 4px}
+  .tok .n{font-size:8px;color:var(--dim-t);font-family:ui-monospace,monospace}
+</style>
+</head>
+<body>
+
+<div class="vtitle">1 · Weekly view — final</div>
+<div class="phone">
+  <div class="apphdr"><div class="month">July <span>2026</span></div><div class="plus">+</div></div>
+  <div class="hdr">
+    <div class="hd"><span class="dl">Mo</span><span class="dn">13</span></div>
+    <div class="hd"><span class="dl">Tu</span><span class="dn">14</span></div>
+    <div class="hd"><span class="dl">We</span><span class="dn">15</span></div>
+    <div class="hd today"><span class="dl">Th</span><span class="dn">16</span></div>
+    <div class="hd"><span class="dl">Fr</span><span class="dn">17</span></div>
+    <div class="hd"><span class="dl">Sa</span><span class="dn">18</span></div>
+    <div class="hd"><span class="dl">Su</span><span class="dn">19</span></div>
+  </div>
+  <div class="row" style="--c:var(--c03)">
+    <div class="lbl">Brush teeth</div>
+    <div class="days">
+      <div class="cell f100"></div><div class="cell f50"></div><div class="cell"></div>
+      <div class="cell f50"><div class="num">1/2</div></div>
+      <div class="cell"></div><div class="cell"></div><div class="cell"></div>
+    </div>
+  </div>
+  <div class="row" style="--c:var(--c14)">
+    <div class="lbl">Call parents</div>
+    <div class="days">
+      <div class="cell f100"></div><div class="cell rest"></div><div class="cell"></div><div class="cell rest"></div><div class="cell rest"></div><div class="cell rest"></div><div class="cell rest"></div>
+    </div>
+  </div>
+  <div class="row" style="--c:var(--c11)">
+    <div class="lbl">Shave</div>
+    <div class="days">
+      <div class="pill f100 fade-l" style="width:35px"></div>
+      <div class="pill f100" style="width:78px"></div>
+      <div class="pill" style="width:78px"></div>
+      <div class="pill fade-r" style="width:78px"></div>
+    </div>
+  </div>
+  <div class="row" style="--c:var(--c07)">
+    <div class="lbl">Gym</div>
+    <div class="days">
+      <div class="pill f66" style="width:293px"></div>
+      <div class="numtd">2/3</div>
+    </div>
+  </div>
+  <div class="row" style="--c:var(--c09)">
+    <div class="lbl">Morning run before work</div>
+    <div class="days">
+      <div class="cell f100"></div><div class="cell"></div><div class="cell f100"></div><div class="cell"></div><div class="cell"></div><div class="cell rest"></div><div class="cell rest"></div>
+    </div>
+  </div>
+</div>
+<p class="caption">Today = Th 16. Two-letter days, zero-padded dates, both dim except today's brightened pair with date chip. 60px left-justified labels, two-line clamp ("Morning run before work"). Counts: only multi-count open periods (mode: current), translucent ink, centered in the today column — Brush teeth's cell and Gym's pill numbers stack in the same vertical band as the chip. Shave demonstrates both seam fades: Monday is last week's wrapped tail, Sa–Su the current wrap's head. Swipes between weeks; long-press drag reorders rows; label tap opens detail.</p>
+
+<div class="vtitle">2 · Detail view — final</div>
+<div class="phone" style="--c:var(--c03)">
+  <div class="nav"><div class="btn">‹</div><div class="btn" style="font-size:12px">✎</div></div>
+  <div class="title"><div class="hname">Brush teeth</div><div class="sched">2× per day</div></div>
+  <div class="stats">
+    <div class="bignum">12</div>
+    <div class="bigunit">day<br>streak</div>
+    <div class="side">
+      <div><div class="v">34</div><div class="k">best</div></div>
+      <div><div class="v">92%</div><div class="k">30 days</div></div>
+      <div><div class="v">241</div><div class="k">days</div></div>
+    </div>
+  </div>
+  <div class="dhdr"><div class="dl">Mo</div><div class="dl">Tu</div><div class="dl">We</div><div class="dl">Th</div><div class="dl">Fr</div><div class="dl">Sa</div><div class="dl">Su</div></div>
+  <div class="histhdr">History</div>
+  <div class="wk"><div class="wlbl">Jul 13–19</div><div class="days">
+    <div class="cell f100"></div><div class="cell f50"></div><div class="cell"></div><div class="cell f50"><div class="num">1/2</div></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+  </div></div>
+  <div class="wk"><div class="wlbl">Jul 6–12</div><div class="days">
+    <div class="cell f100"></div><div class="cell f100"></div><div class="cell f100"></div><div class="cell f100"></div><div class="cell f100"></div><div class="cell f100"></div><div class="cell f100"></div>
+  </div></div>
+  <div class="wk"><div class="wlbl">Jun 29–05</div><div class="days">
+    <div class="cell f100"></div><div class="cell f100"></div><div class="cell rest"></div><div class="cell rest"></div><div class="cell f100"></div><div class="cell f100"></div><div class="cell f100"></div>
+  </div></div>
+  <div class="wk"><div class="wlbl">Jun 22–28</div><div class="days">
+    <div class="cell f100"></div><div class="cell f50"></div><div class="cell f100"></div><div class="cell f100"></div><div class="cell"></div><div class="cell f100"></div><div class="cell f100"></div>
+  </div></div>
+  <div class="wk"><div class="wlbl">Jun 15–21</div><div class="days">
+    <div class="cell f100"></div><div class="cell f100"></div><div class="cell f100"></div><div class="cell f100"></div><div class="cell f100"></div><div class="cell f100"></div><div class="cell f100"></div>
+  </div></div>
+</div>
+<p class="caption">No swatch dot; streak numeral wears the color. Stats per the locked definitions: 241 completed <i>days</i> (periods, unit-labeled), rolling 30-day rate. Faint letter-only day header, no dates or chip. History = the main-view renderer, newest first, infinite scroll; the top row is identical to the habit's current main-view row. Jun 29 week: two skipped days as day-position rest dots.</p>
+
+<div class="vtitle">3 · Creation sheet — Daily</div>
+<div class="sheet">
+  <div class="grab"></div>
+  <div class="field ph">New habit</div>
+  <div class="picker">
+    <div class="sw" style="background:var(--c01)"></div><div class="sw used" style="background:var(--c02)"></div><div class="sw sel" style="background:var(--c03)"></div><div class="sw" style="background:var(--c04)"></div><div class="sw" style="background:var(--c05)"></div><div class="sw" style="background:var(--c06)"></div><div class="sw used" style="background:var(--c07)"></div>
+    <div class="sw" style="background:var(--c08)"></div><div class="sw" style="background:var(--c09)"></div><div class="sw" style="background:var(--c10)"></div><div class="sw used" style="background:var(--c11)"></div><div class="sw" style="background:var(--c12)"></div><div class="sw" style="background:var(--c13)"></div><div class="sw used" style="background:var(--c14)"></div>
+  </div>
+  <div class="seg"><div class="s on">Daily</div><div class="s">Weekly</div><div class="s">Every…</div></div>
+  <div class="stepline">Times per day <div class="right"><div class="stepper"><div class="b">−</div><div class="v">2</div><div class="b">+</div></div></div></div>
+  <div class="prevlbl">Preview</div>
+  <div class="preview"><div class="pv" style="--c:var(--c03)">
+    <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+  </div></div>
+  <div class="create">Create habit</div>
+</div>
+<p class="caption">Placeholder name state shown; no sheet title. Fast path: name, color, Create = once daily.</p>
+
+<div class="vtitle">4 · Creation sheet — Weekly, specific days</div>
+<div class="sheet">
+  <div class="grab"></div>
+  <div class="field">Shave</div>
+  <div class="picker">
+    <div class="sw" style="background:var(--c01)"></div><div class="sw used" style="background:var(--c02)"></div><div class="sw" style="background:var(--c03)"></div><div class="sw" style="background:var(--c04)"></div><div class="sw" style="background:var(--c05)"></div><div class="sw" style="background:var(--c06)"></div><div class="sw used" style="background:var(--c07)"></div>
+    <div class="sw" style="background:var(--c08)"></div><div class="sw" style="background:var(--c09)"></div><div class="sw" style="background:var(--c10)"></div><div class="sw sel used" style="background:var(--c11)"></div><div class="sw" style="background:var(--c12)"></div><div class="sw" style="background:var(--c13)"></div><div class="sw used" style="background:var(--c14)"></div>
+  </div>
+  <div class="seg"><div class="s">Daily</div><div class="s on">Weekly</div><div class="s">Every…</div></div>
+  <div class="subseg"><div class="s on">Specific days</div><div class="s">Any days</div></div>
+  <div class="edhdr"><div class="eg"></div><div class="l">Mo</div><div class="g"></div><div class="l">Tu</div><div class="g"></div><div class="l">We</div><div class="g"></div><div class="l">Th</div><div class="g"></div><div class="l">Fr</div><div class="g"></div><div class="l">Sa</div><div class="g"></div><div class="l">Su</div><div class="eg"></div></div>
+  <div class="editor">
+    <div class="endgap"><div class="h"></div></div>
+    <div class="ecell"></div><div class="gap"><div class="h"></div></div>
+    <div class="ecell"></div><div class="gap"><div class="h"></div></div>
+    <div class="ecell"></div><div class="gap"><div class="h"></div></div>
+    <div class="ecell"></div><div class="gap"><div class="h"></div></div>
+    <div class="ecell"></div><div class="gap"><div class="h"></div></div>
+    <div class="ecell"></div><div class="gap"><div class="h"></div></div>
+    <div class="ecell"></div>
+    <div class="endgap" style="justify-content:flex-end"><div class="h"></div></div>
+  </div>
+  <div class="edlbl">initial state — all days on, every gap mergeable (end half-dashes are the one wrap gap)</div>
+  <div class="editor">
+    <div class="epill fade-l" style="width:36px"></div>
+    <div class="gap"></div>
+    <div class="epill" style="width:80px"></div>
+    <div class="gap"><div class="h"></div></div>
+    <div class="epill" style="width:80px"></div>
+    <div class="gap"><div class="h"></div></div>
+    <div class="epill fade-r" style="width:80px"></div>
+  </div>
+  <div class="edlbl">configured — Tu–We · Th–Fr · Sa–Mo (wrapped)</div>
+  <div class="prevlbl">Preview</div>
+  <div class="preview"><div class="pv" style="--c:var(--c11)">
+    <div class="pill fade-l" style="width:35px"></div>
+    <div class="pill" style="width:78px"></div>
+    <div class="pill" style="width:78px"></div>
+    <div class="pill fade-r" style="width:78px"></div>
+  </div></div>
+  <div class="create">Create habit</div>
+</div>
+<p class="caption">Tap a cell: toggle off to rest dot. Tap a dash: merge. Tap inside a pill at a boundary: split. Either end half-dash merges Su+Mo across the seam; the editor renders wraps exactly as the main view does.</p>
+
+<div class="vtitle">5 · Creation sheet — Weekly, any days</div>
+<div class="sheet">
+  <div class="grab"></div>
+  <div class="field">Gym</div>
+  <div class="picker">
+    <div class="sw" style="background:var(--c01)"></div><div class="sw used" style="background:var(--c02)"></div><div class="sw" style="background:var(--c03)"></div><div class="sw" style="background:var(--c04)"></div><div class="sw" style="background:var(--c05)"></div><div class="sw" style="background:var(--c06)"></div><div class="sw sel used" style="background:var(--c07)"></div>
+    <div class="sw" style="background:var(--c08)"></div><div class="sw" style="background:var(--c09)"></div><div class="sw" style="background:var(--c10)"></div><div class="sw used" style="background:var(--c11)"></div><div class="sw" style="background:var(--c12)"></div><div class="sw" style="background:var(--c13)"></div><div class="sw used" style="background:var(--c14)"></div>
+  </div>
+  <div class="seg"><div class="s">Daily</div><div class="s on">Weekly</div><div class="s">Every…</div></div>
+  <div class="subseg"><div class="s">Specific days</div><div class="s on">Any days</div></div>
+  <div class="stepline">Times per week <div class="right"><div class="stepper"><div class="b">−</div><div class="v">3</div><div class="b">+</div></div></div></div>
+  <div class="prevlbl">Preview</div>
+  <div class="preview"><div class="pv" style="--c:var(--c07)"><div class="pill" style="width:293px"></div></div></div>
+  <div class="create">Create habit</div>
+</div>
+
+<div class="vtitle">6 · Creation sheet — Every…</div>
+<div class="sheet">
+  <div class="grab"></div>
+  <div class="field">Deep clean apartment</div>
+  <div class="picker">
+    <div class="sw" style="background:var(--c01)"></div><div class="sw used" style="background:var(--c02)"></div><div class="sw" style="background:var(--c03)"></div><div class="sw" style="background:var(--c04)"></div><div class="sw" style="background:var(--c05)"></div><div class="sw sel" style="background:var(--c06)"></div><div class="sw used" style="background:var(--c07)"></div>
+    <div class="sw" style="background:var(--c08)"></div><div class="sw" style="background:var(--c09)"></div><div class="sw" style="background:var(--c10)"></div><div class="sw used" style="background:var(--c11)"></div><div class="sw" style="background:var(--c12)"></div><div class="sw" style="background:var(--c13)"></div><div class="sw used" style="background:var(--c14)"></div>
+  </div>
+  <div class="seg"><div class="s">Daily</div><div class="s">Weekly</div><div class="s on">Every…</div></div>
+  <div class="stepline">Every <div class="right"><div class="stepper"><div class="b">−</div><div class="v">15</div><div class="b">+</div></div><div class="unit">days <span>▾</span></div></div></div>
+  <div class="stepline">Times per period <div class="right"><div class="stepper"><div class="b">−</div><div class="v">1</div><div class="b">+</div></div></div></div>
+  <div class="stepline">Starts <div class="right"><div class="unit">Today <span>▾</span></div></div></div>
+  <div class="prevlbl">Preview</div>
+  <div class="preview">
+    <div class="pv" style="--c:var(--c06)"><div class="cell rest"></div><div class="cell rest"></div><div class="cell rest"></div><div class="pill fade-r" style="width:164px"></div></div>
+    <div class="pv" style="--c:var(--c06)"><div class="pill fade-l fade-r" style="width:293px"></div></div>
+    <div class="pv" style="--c:var(--c06)"><div class="pill fade-l" style="width:164px"></div><div style="width:8px"></div><div class="pill fade-r" style="width:121px"></div></div>
+  </div>
+  <div class="create">Create habit</div>
+</div>
+<p class="caption">Fixed-grid anchor via Starts (default today). Times per period generalizes X-per-month (every 1 month × 3). 15-day preview: one full period plus the next period's start; capped at 4 rows, wordy recurrence line beyond.</p>
+
+<div class="vtitle">7 · Tokens &amp; palette</div>
+<div class="phone">
+  <div class="tok">
+    <div class="t"><div class="c" style="background:var(--c01)"></div><div class="n">e26a5f</div></div>
+    <div class="t"><div class="c" style="background:var(--c02)"></div><div class="n">e2894c</div></div>
+    <div class="t"><div class="c" style="background:var(--c03)"></div><div class="n">e0a94f</div></div>
+    <div class="t"><div class="c" style="background:var(--c04)"></div><div class="n">d6c05c</div></div>
+    <div class="t"><div class="c" style="background:var(--c05)"></div><div class="n">aec95f</div></div>
+    <div class="t"><div class="c" style="background:var(--c06)"></div><div class="n">79c778</div></div>
+    <div class="t"><div class="c" style="background:var(--c07)"></div><div class="n">5fc7b7</div></div>
+    <div class="t"><div class="c" style="background:var(--c08)"></div><div class="n">55bdd9</div></div>
+    <div class="t"><div class="c" style="background:var(--c09)"></div><div class="n">6fa8e8</div></div>
+    <div class="t"><div class="c" style="background:var(--c10)"></div><div class="n">8894ee</div></div>
+    <div class="t"><div class="c" style="background:var(--c11)"></div><div class="n">9d8cf0</div></div>
+    <div class="t"><div class="c" style="background:var(--c12)"></div><div class="n">ba7ee4</div></div>
+    <div class="t"><div class="c" style="background:var(--c13)"></div><div class="n">d873c4</div></div>
+    <div class="t"><div class="c" style="background:var(--c14)"></div><div class="n">e07a8b</div></div>
+  </div>
+  <div class="tok" style="grid-template-columns:repeat(4,72px)">
+    <div class="t" style="width:72px"><div class="c" style="background:var(--bg);border:1px solid var(--line)"></div><div class="n">bg 0b0c0e</div></div>
+    <div class="t" style="width:72px"><div class="c" style="background:var(--socket)"></div><div class="n">socket 1e2126</div></div>
+    <div class="t" style="width:72px"><div class="c" style="background:var(--sheet)"></div><div class="n">sheet 14161a</div></div>
+    <div class="t" style="width:72px"><div class="c" style="background:var(--edon)"></div><div class="n">editor 2c3038</div></div>
+  </div>
+  <div class="tok" style="grid-template-columns:repeat(4,72px)">
+    <div class="t" style="width:72px"><div class="c" style="background:var(--text)"></div><div class="n">text c9cdd4</div></div>
+    <div class="t" style="width:72px"><div class="c" style="background:var(--dim-t)"></div><div class="n">dim 5c626c</div></div>
+    <div class="t" style="width:72px"><div class="c" style="background:var(--faint)"></div><div class="n">faint 282b31</div></div>
+    <div class="t" style="width:72px"><div class="c" style="background:var(--line)"></div><div class="n">line 23262c</div></div>
+  </div>
+</div>
+<p class="caption">Partial-fill rule: color-mix(in srgb, C P%, socket), P ≈ 33 / 48 / 60 for thirds and halves — interpolate for other fractions, pure C at complete. Count ink: rgba(201,205,212,.5) under ~50% fill, rgba(0,0,0,.42) above. Seam fade: 20px mask to transparent, square-cornered on the cut side. This file is the canonical spec; view source for exact values.</p>
+
+</body>
+</html>
