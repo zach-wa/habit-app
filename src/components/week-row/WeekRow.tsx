@@ -2,11 +2,14 @@
 
 // The single renderer shared by the main weekly view, the detail view's
 // history rows, and the creation sheet's live preview
-// (spec/habit-tracker-dev-brief.md §6). Purely presentational: it turns a
-// pre-computed WeekSegment[] into DOM, with no knowledge of habits,
-// schedules, or Supabase — segment computation lives in
-// src/lib/render/week-segments.ts.
+// (spec/habit-tracker-dev-brief.md §6). Rendering is purely presentational
+// (no knowledge of habits/schedules/Supabase — segment computation lives
+// in src/lib/render/week-segments.ts); the gesture layer below it
+// implements §5's logging interactions and is opt-in via props, since the
+// detail-history and creation-preview usages of this component render
+// read-only.
 
+import { useRef } from "react";
 import { fillBackground } from "@/lib/render/fill";
 import { countTextColor, shouldShowCountText } from "@/lib/render/count-text";
 import type { WeekSegment } from "@/lib/render/week-segments";
@@ -20,12 +23,17 @@ export interface WeekRowProps {
   countTextMode: CountTextMode;
   cellSize?: number;
   gap?: number;
-  onSlotTap?: (segment: WeekSegment) => void;
+  // periodStart values eligible for instant tap-to-cycle (brief §5's
+  // recency friction: the open period, or the one immediately before it).
+  directlyEditable?: Set<string>;
+  onCycle?: (segment: WeekSegment) => void;
+  onLongPress?: (segment: WeekSegment, anchor: { top: number; left: number }) => void;
 }
 
 const CLAMP_INSET = 14;
+const LONG_PRESS_MS = 500;
 
-export function WeekRow({ segments, color, todayCol, countTextMode, cellSize = 35, gap = 8, onSlotTap }: WeekRowProps) {
+export function WeekRow({ segments, color, todayCol, countTextMode, cellSize = 35, gap = 8, directlyEditable, onCycle, onLongPress }: WeekRowProps) {
   return (
     <div className={styles.days} style={{ "--gap": `${gap}px`, "--c": color } as React.CSSProperties}>
       {segments.map((seg) => (
@@ -36,7 +44,9 @@ export function WeekRow({ segments, color, todayCol, countTextMode, cellSize = 3
           gap={gap}
           todayCol={todayCol}
           countTextMode={countTextMode}
-          onTap={onSlotTap}
+          directlyEditable={directlyEditable}
+          onCycle={onCycle}
+          onLongPress={onLongPress}
         />
       ))}
     </div>
@@ -49,20 +59,76 @@ function Slot({
   gap,
   todayCol,
   countTextMode,
-  onTap,
+  directlyEditable,
+  onCycle,
+  onLongPress,
 }: {
   segment: WeekSegment;
   cellSize: number;
   gap: number;
   todayCol: number | null;
   countTextMode: CountTextMode;
-  onTap?: (segment: WeekSegment) => void;
+  directlyEditable?: Set<string>;
+  onCycle?: (segment: WeekSegment) => void;
+  onLongPress?: (segment: WeekSegment, anchor: { top: number; left: number }) => void;
 }) {
   const width = cellSize * segment.span + gap * (segment.span - 1);
   const height = cellSize;
 
+  const elRef = useRef<HTMLDivElement>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressFiredRef = useRef(false);
+
+  // Future slots and true rest days (no period at all) are never
+  // interactive. A skipped slot's dot(s) can still be long-pressed (to
+  // unskip), just never tapped directly.
+  const isTappable = segment.status !== null && segment.status !== "future" && segment.status !== "skipped";
+  const isLongPressable = segment.status !== null && segment.status !== "future";
+  const isDirect = isTappable && (directlyEditable?.has(segment.periodStart) ?? false);
+
+  function clearTimer() {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }
+
+  function handlePointerDown() {
+    if (!isLongPressable || !onLongPress) return;
+    longPressFiredRef.current = false;
+    timerRef.current = setTimeout(() => {
+      longPressFiredRef.current = true;
+      const rect = elRef.current?.getBoundingClientRect();
+      if (rect) onLongPress(segment, { top: rect.bottom + 6, left: rect.left });
+    }, LONG_PRESS_MS);
+  }
+
+  function handlePointerUp() {
+    clearTimer();
+    if (longPressFiredRef.current) {
+      longPressFiredRef.current = false;
+      return; // suppress the tap that follows a fired long-press
+    }
+    if (isDirect && onCycle) onCycle(segment);
+  }
+
+  function handlePointerLeaveOrCancel() {
+    clearTimer();
+  }
+
   if (segment.kind === "rest") {
-    return <div className={`${styles.cell} ${styles.rest}`} style={{ width: cellSize, height }} />;
+    const restInteractive = segment.status === "skipped" && !!onLongPress;
+    return (
+      <div
+        ref={elRef}
+        className={`${styles.cell} ${styles.rest}`}
+        style={{ width: cellSize, height }}
+        onPointerDown={restInteractive ? handlePointerDown : undefined}
+        onPointerUp={restInteractive ? handlePointerUp : undefined}
+        onPointerLeave={restInteractive ? handlePointerLeaveOrCancel : undefined}
+        onPointerCancel={restInteractive ? handlePointerLeaveOrCancel : undefined}
+      />
+    );
   }
 
   const background = fillBackground(segment.cappedSum, segment.requiredCount);
@@ -72,16 +138,19 @@ function Slot({
 
   const baseClass = segment.kind === "pill" ? styles.pill : styles.cell;
   const fadeClass = segment.kind === "pill" ? `${segment.fadeL ? ` ${styles.fadeL}` : ""}${segment.fadeR ? ` ${styles.fadeR}` : ""}` : "";
-
-  const handleClick = onTap ? () => onTap(segment) : undefined;
+  const interactive = isTappable || isLongPressable;
 
   return (
     <div
+      ref={elRef}
       className={`${baseClass}${fadeClass}`}
       style={{ width, height, background }}
-      onClick={handleClick}
-      role={onTap ? "button" : undefined}
-      tabIndex={onTap ? 0 : undefined}
+      onPointerDown={interactive ? handlePointerDown : undefined}
+      onPointerUp={interactive ? handlePointerUp : undefined}
+      onPointerLeave={interactive ? handlePointerLeaveOrCancel : undefined}
+      onPointerCancel={interactive ? handlePointerLeaveOrCancel : undefined}
+      role={interactive ? "button" : undefined}
+      tabIndex={interactive ? 0 : undefined}
     >
       {text && segment.kind === "cell" && (
         <span className={styles.numCell} style={{ color: textColor }}>

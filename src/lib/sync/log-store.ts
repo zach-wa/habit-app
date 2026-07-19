@@ -31,13 +31,24 @@ function key(habitId: string, date: string): string {
 export class LogSyncStore {
   private entries = new Map<string, LocalLogEntry>();
   private listeners = new Set<Listener>();
+  private version = 0;
 
   subscribe(listener: Listener): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
 
+  // A primitive counter, not the entries themselves — useSyncExternalStore
+  // needs a snapshot that's cheap to compare, and a fresh array/object on
+  // every call (getAll() would be) breaks its referential-stability
+  // contract. Consumers re-derive whatever they need from getEntry/getAll
+  // once this changes.
+  getVersion(): number {
+    return this.version;
+  }
+
   private notify() {
+    this.version++;
     for (const l of this.listeners) l();
   }
 

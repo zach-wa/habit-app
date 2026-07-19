@@ -9,21 +9,38 @@ import { useMemo } from "react";
 import { DayHeader } from "@/components/day-header/DayHeader";
 import { HabitRow } from "@/components/habit-row/HabitRow";
 import { mondayOf } from "@/lib/date";
-import { buildWeekSegments } from "@/lib/render/week-segments";
+import { buildWeekSegments, type WeekSegment } from "@/lib/render/week-segments";
+import { directlyEditablePeriodStarts } from "@/lib/interaction/editability";
 import { todayColumnIndex } from "@/lib/render/day-columns";
 import { colorForIndex } from "@/lib/types";
-import type { MockHabitBundle } from "@/lib/mock-data";
-import type { CountTextMode } from "@/lib/types";
+import type { LogSyncStore } from "@/lib/sync/log-store";
+import type { Habit, HabitLog, ScheduleVersion, CountTextMode } from "@/lib/types";
+
+export interface WeekBoardHabit {
+  habit: Habit;
+  versions: ScheduleVersion[];
+}
 
 export interface WeekBoardProps {
-  habits: MockHabitBundle[];
+  habits: WeekBoardHabit[];
+  store: LogSyncStore;
+  storeVersion: number; // bump this (from useHabitSync) to force rows to recompute against fresh store state
   weekStart: string;
   today: string;
   countTextMode: CountTextMode;
   onHabitClick?: (habitId: string) => void;
+  onCycle?: (habitId: string, segment: WeekSegment) => void;
+  onLongPress?: (habitId: string, segment: WeekSegment, anchor: { top: number; left: number }, directlyEditable: boolean) => void;
 }
 
-export function WeekBoard({ habits, weekStart, today, countTextMode, onHabitClick }: WeekBoardProps) {
+function storeLogsFor(store: LogSyncStore, habitId: string): HabitLog[] {
+  return store
+    .getAll()
+    .filter((e) => e.habitId === habitId)
+    .map((e) => ({ id: `${e.habitId}:${e.date}`, habitId: e.habitId, date: e.date, count: e.count, isSkip: e.isSkip, updatedAt: e.updatedAt }));
+}
+
+export function WeekBoard({ habits, store, storeVersion, weekStart, today, countTextMode, onHabitClick, onCycle, onLongPress }: WeekBoardProps) {
   const isCurrentWeek = weekStart === mondayOf(today);
   const todayCol = isCurrentWeek ? todayColumnIndex(weekStart, today) : null;
 
@@ -32,17 +49,25 @@ export function WeekBoard({ habits, weekStart, today, countTextMode, onHabitClic
       habits
         .filter((h) => !h.habit.archivedAt)
         .sort((a, b) => a.habit.sortOrder - b.habit.sortOrder)
-        .map((h) => ({
-          habit: h.habit,
-          segments: buildWeekSegments(h.habit.id, h.versions, weekStart, h.logs, today),
-        })),
-    [habits, weekStart, today],
+        .map(({ habit, versions }) => {
+          const logs = storeLogsFor(store, habit.id);
+          return {
+            habit,
+            segments: buildWeekSegments(habit.id, versions, weekStart, logs, today),
+            directlyEditable: directlyEditablePeriodStarts(habit.id, versions, logs, today),
+          };
+        }),
+    // storeVersion isn't read in the body — it's a deliberate cache-buster,
+    // since storeLogsFor reads live mutable state off `store` that useMemo
+    // can't otherwise see change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [habits, weekStart, today, store, storeVersion],
   );
 
   return (
     <div>
       <DayHeader weekStart={weekStart} today={today} showToday={isCurrentWeek} />
-      {rows.map(({ habit, segments }) => (
+      {rows.map(({ habit, segments, directlyEditable }) => (
         <HabitRow
           key={habit.id}
           name={habit.name}
@@ -51,6 +76,9 @@ export function WeekBoard({ habits, weekStart, today, countTextMode, onHabitClic
           todayCol={todayCol}
           countTextMode={countTextMode}
           onLabelClick={onHabitClick ? () => onHabitClick(habit.id) : undefined}
+          directlyEditable={directlyEditable}
+          onCycle={onCycle ? (segment) => onCycle(habit.id, segment) : undefined}
+          onLongPress={onLongPress ? (segment, anchor) => onLongPress(habit.id, segment, anchor, directlyEditable.has(segment.periodStart)) : undefined}
         />
       ))}
     </div>

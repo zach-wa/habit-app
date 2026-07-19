@@ -5,7 +5,8 @@
 import "dotenv/config";
 import { createClient } from "@supabase/supabase-js";
 import { addDays, todayISO } from "@/lib/date";
-import type { ScheduleParams } from "@/lib/types";
+import { generatePeriods } from "@/lib/engine/periods";
+import type { ScheduleParams, ScheduleVersion } from "@/lib/types";
 import type { Database } from "@/lib/types/database";
 
 // This is a standalone dev script (run via plain Node/tsx, not inside
@@ -129,20 +130,32 @@ async function main() {
     const rand = mulberry32(h.name.length * 1000 + h.sortOrder);
     const logRows: { habit_id: string; date: string; count: number; is_skip: boolean }[] = [];
 
-    for (let i = 0; i <= HISTORY_DAYS; i++) {
-      const date = addDays(startDate, i);
-      if (date > today) break;
+    // One log row per *period*, at its canonical start date — matching the
+    // convention the real app's own writes use (see DECISIONS.md). Rolling
+    // per calendar day instead scatters rows across a multi-day period's
+    // dates, which then keeps contributing to the period's sum even after
+    // an in-app edit that only touches the start date.
+    const version: ScheduleVersion = {
+      id: "seed-version",
+      habitId: habit.id,
+      effectiveFrom: startDate,
+      type: h.type,
+      params: h.params,
+      timesPerPeriod: h.timesPerPeriod,
+      createdAt: `${startDate}T00:00:00Z`,
+    };
+    const periods = generatePeriods(habit.id, [version], startDate, today);
+    for (const period of periods) {
       const roll = rand();
       if (roll < 0.04) {
         // Occasional deliberate skip.
-        logRows.push({ habit_id: habit.id, date, count: 0, is_skip: true });
+        logRows.push({ habit_id: habit.id, date: period.start, count: 0, is_skip: true });
         continue;
       }
-      // Roughly targetRate chance per "tap opportunity" of a completion that day.
       const hit = roll < h.targetRate;
-      const count = hit ? 1 : rand() < 0.35 ? 1 : 0;
+      const count = hit ? period.requiredCount : rand() < 0.35 ? Math.max(1, Math.floor(rand() * period.requiredCount)) : 0;
       if (count > 0) {
-        logRows.push({ habit_id: habit.id, date, count, is_skip: false });
+        logRows.push({ habit_id: habit.id, date: period.start, count, is_skip: false });
       }
     }
 

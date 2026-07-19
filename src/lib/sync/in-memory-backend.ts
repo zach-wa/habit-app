@@ -1,28 +1,39 @@
-// In-memory LogBackend for testing the sync engine without a real server.
-// Implements the same last-write-wins-by-updatedAt contract the real
-// Postgres upsert (task 8/API routes) is required to honor, so tests here
-// actually exercise the reconciliation behavior, not just plumbing.
+// In-memory LogBackend implementing the same last-write-wins-by-updatedAt
+// contract the real Postgres upsert (the /api/logs route) is required to
+// honor. Two uses: the sync engine's test suite (so tests exercise real
+// reconciliation semantics, not just call plumbing), and as a local-only
+// stand-in in the browser before real Supabase credentials are wired up.
 
 import type { HabitLog } from "@/lib/types";
 import type { LogBackend, LogWrite } from "@/lib/sync/types";
 
-export class FakeLogBackend implements LogBackend {
+export class InMemoryLogBackend implements LogBackend {
   private rows = new Map<string, HabitLog>();
   public upsertCalls = 0;
   public fetchCalls = 0;
   public failNextUpserts = 0;
+  private latencyMs: number;
+
+  constructor(options: { latencyMs?: number } = {}) {
+    this.latencyMs = options.latencyMs ?? 0;
+  }
 
   private key(habitId: string, date: string): string {
     return `${habitId}:${date}`;
   }
 
-  // Test/setup helper — seed a row as if it already existed on "the server"
+  // Setup helper — seed a row as if it already existed on "the server"
   // (e.g. simulating something the Siri endpoint wrote).
   seed(log: HabitLog): void {
     this.rows.set(this.key(log.habitId, log.date), log);
   }
 
+  private async delay(): Promise<void> {
+    if (this.latencyMs > 0) await new Promise((r) => setTimeout(r, this.latencyMs));
+  }
+
   async upsertLog(write: LogWrite): Promise<HabitLog> {
+    await this.delay();
     this.upsertCalls++;
     if (this.failNextUpserts > 0) {
       this.failNextUpserts--;
@@ -39,6 +50,7 @@ export class FakeLogBackend implements LogBackend {
   }
 
   async fetchLogs(habitIds: string[], sinceDate: string): Promise<HabitLog[]> {
+    await this.delay();
     this.fetchCalls++;
     return [...this.rows.values()].filter((r) => habitIds.includes(r.habitId) && r.date >= sinceDate);
   }

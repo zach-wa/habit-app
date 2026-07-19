@@ -89,6 +89,16 @@ export function weekdayLabel(iso: string): string {
   return WEEKDAY_LABELS[dayIndex(iso) - 1];
 }
 
+const WEEKDAY_LABELS_LONG = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+// "Tue Jul 14" — used by the recency-friction confirmation popover (brief
+// §5's example wording), distinct from the board's terse 2-letter labels.
+export function formatFriendlyDate(iso: string): string {
+  const [, m, d] = iso.split("-");
+  return `${WEEKDAY_LABELS_LONG[dayIndex(iso) - 1]} ${MONTH_NAMES[Number(m) - 1]} ${Number(d)}`;
+}
+
 export function formatWeekLabel(mondayIso: string): string {
   const sunday = addDays(mondayIso, 6);
   const [, mm1, dd1] = mondayIso.split("-");

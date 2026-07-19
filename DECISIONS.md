@@ -70,3 +70,47 @@ period — no special-casing beyond what streaks give it. Unlike streaks
 jump around mid-week), the rate is a backward-looking rolling stat where
 "partial credit for partial progress" is already its whole design; there's
 no equivalent reason to freeze it out.
+
+## Logging interaction — the long-press popover
+
+**One popover component serves both roles §5 describes separately** — "the
+long-press menu" (set exact count, mark/unmark skip, on any past-or-open
+slot) and "the confirmation popover" for older slots (`'Set Tue Jul 14 to
+2/2?'`). §12 explicitly leaves this popover's exact design open, so:
+`src/components/slot-popover/SlotPopover.tsx` is one component with a
+`requiresConfirm` prop. On the open/immediately-previous period (direct-tap
+territory), the stepper and skip toggle apply to the store live, same
+instant feel as a plain tap, and the popover stays open for further
+adjustments — exactly like the reference creation-sheet's stepper. On an
+older slot, the same controls only stage a value locally; nothing reaches
+the store until an explicit Confirm tap, and the header live-updates to
+state the pending change ("Set Mon Jul 13 to 2/2?"/"...to rest?"). This
+applies "deliberate edits allowed, accidental ones prevented" to the one
+thing that can actually rewrite history, rather than gating the whole menu
+behind an extra yes/no step even for the common, low-stakes case.
+
+A real bug surfaced writing this: the page-level commit handler
+unconditionally closed the popover after every write, which is correct
+for the Confirm-button case but wrong for live-apply — it made the
+stepper unusable past a single click. Fixed by having the popover own its
+own close timing (Confirm explicitly closes; live-apply commits leave it
+open, dismissed only by tapping outside). Caught via direct interaction
+testing in the browser, not by type-checking or the unit suite, since it
+was a UI-composition bug rather than a logic bug.
+
+## Mock/seed data — log rows must respect the period-log convention too
+
+**A schedule-agnostic "roll a random count per calendar day" generator is
+wrong for any non-daily schedule type.** The engine (and the app's own
+writes) treat a period's log as one row at its canonical start date
+(§"Engine" above); a generator that instead rolls independently per
+calendar day can scatter multiple nonzero rows across one multi-day
+period. Both `src/lib/mock-data.ts` and `scripts/seed.ts` now generate one
+row per *period* (via `generatePeriods`) at `period.start`, with a count
+relative to that period's own `requiredCount` — not per day. The bug this
+replaced was invisible in read-only rendering (the sum still looked
+reasonable) and only surfaced once editing was exercised: setting a
+period's count via the popover only ever touches the start date, so any
+leftover rows on other dates within the same period kept contributing to
+the sum, making an edit appear to silently "not take" or partially
+revert.

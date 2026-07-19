@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { LogSyncStore } from "@/lib/sync/log-store";
-import { FakeLogBackend } from "@/lib/sync/__tests__/fake-backend";
+import { InMemoryLogBackend } from "@/lib/sync/in-memory-backend";
 import type { HabitLog } from "@/lib/types";
 
 function log(overrides: Partial<HabitLog>): HabitLog {
@@ -30,12 +30,19 @@ describe("LogSyncStore — optimistic local writes", () => {
     store.setCount("h1", "2026-07-16", 1, "2026-07-16T10:00:00.000Z");
     expect(listener).toHaveBeenCalledTimes(1);
   });
+
+  it("bumps the version counter on every mutation, for useSyncExternalStore consumers", () => {
+    const store = new LogSyncStore();
+    const v0 = store.getVersion();
+    store.setCount("h1", "2026-07-16", 1, "2026-07-16T10:00:00.000Z");
+    expect(store.getVersion()).toBe(v0 + 1);
+  });
 });
 
 describe("LogSyncStore — flushPending", () => {
   it("pushes pending entries to the backend and settles them with the canonical response", async () => {
     const store = new LogSyncStore();
-    const backend = new FakeLogBackend();
+    const backend = new InMemoryLogBackend();
     store.setCount("h1", "2026-07-16", 1, "2026-07-16T10:00:00.000Z");
 
     await store.flushPending(backend);
@@ -47,7 +54,7 @@ describe("LogSyncStore — flushPending", () => {
 
   it("a slow in-flight request that resolves after a newer local write does not clobber it (seq guard)", async () => {
     const store = new LogSyncStore();
-    const backend = new FakeLogBackend();
+    const backend = new InMemoryLogBackend();
 
     // First write starts flushing but we hold its promise...
     store.setCount("h1", "2026-07-16", 1, "2026-07-16T10:00:00.000Z");
@@ -80,7 +87,7 @@ describe("LogSyncStore — flushPending", () => {
 
   it("a rejected upsert (offline) leaves the entry pending for a later retry", async () => {
     const store = new LogSyncStore();
-    const backend = new FakeLogBackend();
+    const backend = new InMemoryLogBackend();
     backend.failNextUpserts = 1;
 
     store.setCount("h1", "2026-07-16", 1, "2026-07-16T10:00:00.000Z");
@@ -96,7 +103,7 @@ describe("LogSyncStore — flushPending", () => {
 
   it("does nothing when there is nothing pending", async () => {
     const store = new LogSyncStore();
-    const backend = new FakeLogBackend();
+    const backend = new InMemoryLogBackend();
     await store.flushPending(backend);
     expect(backend.upsertCalls).toBe(0);
   });
@@ -105,7 +112,7 @@ describe("LogSyncStore — flushPending", () => {
 describe("LogSyncStore — pullRemote", () => {
   it("adopts a remote value newer than local when local isn't pending (a Siri-logged completion showing up)", async () => {
     const store = new LogSyncStore();
-    const backend = new FakeLogBackend();
+    const backend = new InMemoryLogBackend();
     store.hydrate([log({ date: "2026-07-16", count: 1, updatedAt: "2026-07-16T09:00:00.000Z" })]);
 
     backend.seed(log({ date: "2026-07-16", count: 2, updatedAt: "2026-07-16T11:00:00.000Z" }));
@@ -116,7 +123,7 @@ describe("LogSyncStore — pullRemote", () => {
 
   it("never overwrites a pending local entry with a pull — the in-flight/queued local write wins", async () => {
     const store = new LogSyncStore();
-    const backend = new FakeLogBackend();
+    const backend = new InMemoryLogBackend();
     store.setCount("h1", "2026-07-16", 5, "2026-07-16T12:00:00.000Z");
 
     backend.seed(log({ date: "2026-07-16", count: 99, updatedAt: "2026-07-16T13:00:00.000Z" }));
@@ -127,7 +134,7 @@ describe("LogSyncStore — pullRemote", () => {
 
   it("ignores a remote value that is not newer than what's already local", async () => {
     const store = new LogSyncStore();
-    const backend = new FakeLogBackend();
+    const backend = new InMemoryLogBackend();
     store.hydrate([log({ date: "2026-07-16", count: 3, updatedAt: "2026-07-16T12:00:00.000Z" })]);
 
     backend.seed(log({ date: "2026-07-16", count: 0, updatedAt: "2026-07-16T09:00:00.000Z" }));
@@ -138,7 +145,7 @@ describe("LogSyncStore — pullRemote", () => {
 
   it("does nothing for an empty habit list (no network call)", async () => {
     const store = new LogSyncStore();
-    const backend = new FakeLogBackend();
+    const backend = new InMemoryLogBackend();
     await store.pullRemote(backend, [], "2026-07-01");
     expect(backend.fetchCalls).toBe(0);
   });
@@ -152,9 +159,9 @@ describe("LogSyncStore — hydrate", () => {
   });
 });
 
-describe("FakeLogBackend — last-write-wins contract", () => {
+describe("InMemoryLogBackend — last-write-wins contract", () => {
   it("keeps the later write regardless of arrival order", async () => {
-    const backend = new FakeLogBackend();
+    const backend = new InMemoryLogBackend();
     const older = await backend.upsertLog({ habitId: "h1", date: "2026-07-16", count: 1, isSkip: false, updatedAt: "2026-07-16T09:00:00.000Z" });
     expect(older.count).toBe(1);
 
@@ -170,7 +177,7 @@ describe("FakeLogBackend — last-write-wins contract", () => {
 
 describe("Two clients writing through a shared backend (simulated multi-device)", () => {
   it("both clients converge on the same last-write-wins result after a pull", async () => {
-    const backend = new FakeLogBackend();
+    const backend = new InMemoryLogBackend();
     const clientA = new LogSyncStore();
     const clientB = new LogSyncStore();
 

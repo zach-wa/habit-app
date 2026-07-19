@@ -4,6 +4,7 @@
 // engine + renderer can be exercised end to end without a live DB.
 
 import { addDays, todayISO } from "@/lib/date";
+import { generatePeriods } from "@/lib/engine/periods";
 import type { Habit, HabitLog, ScheduleVersion, ScheduleParams } from "@/lib/types";
 
 interface MockHabitDef {
@@ -85,18 +86,25 @@ export function buildMockHabits(today: string = todayISO()): MockHabitBundle[] {
 
     const rand = mulberry32(def.name.length * 1000 + def.sortOrder);
     const logs: HabitLog[] = [];
-    for (let i = 0; i <= HISTORY_DAYS; i++) {
-      const date = addDays(startDate, i);
-      if (date > today) break;
+
+    // One log row per *period*, at its canonical start date (the same
+    // convention the real app's own writes use — see DECISIONS.md).
+    // Rolling per calendar day instead (as an earlier version of this
+    // generator did) scatters rows across a multi-day period's dates,
+    // which then keeps contributing to the period's sum even after an
+    // in-app edit that only touches the start date — a real bug this
+    // exact mismatch surfaced during interaction testing.
+    const periods = generatePeriods(def.id, versions, startDate, today);
+    for (const period of periods) {
       const roll = rand();
       if (roll < 0.04) {
-        logs.push({ id: `${def.id}-${date}`, habitId: def.id, date, count: 0, isSkip: true, updatedAt: `${date}T00:00:00Z` });
+        logs.push({ id: `${def.id}-${period.start}`, habitId: def.id, date: period.start, count: 0, isSkip: true, updatedAt: `${period.start}T00:00:00Z` });
         continue;
       }
       const hit = roll < def.targetRate;
-      const count = hit ? 1 : rand() < 0.35 ? 1 : 0;
+      const count = hit ? period.requiredCount : rand() < 0.35 ? Math.max(1, Math.floor(rand() * period.requiredCount)) : 0;
       if (count > 0) {
-        logs.push({ id: `${def.id}-${date}`, habitId: def.id, date, count, isSkip: false, updatedAt: `${date}T00:00:00Z` });
+        logs.push({ id: `${def.id}-${period.start}`, habitId: def.id, date: period.start, count, isSkip: false, updatedAt: `${period.start}T00:00:00Z` });
       }
     }
 
