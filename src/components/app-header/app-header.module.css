@@ -1,0 +1,29 @@
+.apphdr {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 4px 2px 20px;
+}
+
+.month {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.month span {
+  color: var(--dim-t);
+  font-weight: 500;
+}
+
+.plus {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--socket);
+  color: var(--dim-t);
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(6px);
+}

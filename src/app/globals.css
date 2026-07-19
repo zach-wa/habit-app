@@ -1,40 +1,54 @@
+/* Design tokens — verbatim from spec/design-reference.html's :root. Dark
+   mode only, always; no prefers-color-scheme branch, no light theme. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #0b0c0e;
+  --socket: #1e2126;
+  --line: #23262c;
+  --text: #c9cdd4;
+  --dim-t: #5c626c;
+  --faint: #282b31;
+  --sheet: #14161a;
+  --edon: #2c3038;
+
+  --c01: #e26a5f;
+  --c02: #e2894c;
+  --c03: #e0a94f;
+  --c04: #d6c05c;
+  --c05: #aec95f;
+  --c06: #79c778;
+  --c07: #5fc7b7;
+  --c08: #55bdd9;
+  --c09: #6fa8e8;
+  --c10: #8894ee;
+  --c11: #9d8cf0;
+  --c12: #ba7ee4;
+  --c13: #d873c4;
+  --c14: #e07a8b;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-html {
-  height: 100%;
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
 }
 
 html,
 body {
+  height: 100%;
   max-width: 100vw;
   overflow-x: hidden;
 }
 
-body {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+html {
+  color-scheme: dark;
 }
 
-* {
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 a {
@@ -42,8 +56,10 @@ a {
   text-decoration: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
-  }
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
 }

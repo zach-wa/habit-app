@@ -1,0 +1,49 @@
+.hdr {
+  display: flex;
+  gap: 8px;
+  margin-left: 60px;
+  margin-bottom: 14px;
+}
+
+.hd {
+  width: 35px;
+  text-align: center;
+  font-weight: 500;
+}
+
+.dl {
+  font-size: 10px;
+  color: var(--dim-t);
+  display: block;
+  letter-spacing: 0.03em;
+}
+
+.dn {
+  font-size: 11px;
+  color: var(--dim-t);
+  font-weight: 600;
+  display: block;
+  margin-top: 5px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.today .dl {
+  color: var(--text);
+}
+
+.today .dn {
+  color: var(--bg);
+  background: var(--text);
+  border-radius: 9px;
+  width: 22px;
+  height: 18px;
+  margin: 5px auto 0;
+}
+
+/* Detail view: faint letter-only labels, no dates, no today chip. */
+.faint .dl {
+  color: var(--faint);
+  font-size: 10px;
+  font-weight: 500;
+}
