@@ -114,3 +114,60 @@ period's count via the popover only ever touches the start date, so any
 leftover rows on other dates within the same period kept contributing to
 the sum, making an edit appear to silently "not take" or partially
 revert.
+
+## Creation/edit sheet — the day/period editor
+
+**Internal editor state is two flat 7-element arrays (`dayOn`, `merged`),
+not the `groups` array directly.** `groups` is derived on demand
+(`deriveGroups`, `src/lib/editor/day-period-groups.ts`) for saving and
+preview; the reverse (`editorStateFromGroups`) seeds the editor when
+editing an existing habit. This maps 1:1 onto what the UI actually
+renders — 7 cells, 7 gaps (the 7th being the Su→Mo wrap, split into two
+5px end-pieces) — so every tap (toggle a day, toggle a gap) is a single
+flip of one array element, and the pill/cell/fade layout is a pure
+function of that state, independent of how it got there.
+
+**A single cut in an otherwise-fully-merged 7-day loop produces one
+7-day group re-anchored at the cut, not two groups.** This isn't a bug —
+topologically, cutting one link in a closed loop yields one open chain;
+two separate groups requires two cuts (two non-merged gaps). Documented
+here because it's easy to eyeball as wrong without the trace (see the
+test of the same name in `day-period-groups.test.ts`).
+
+**Gap dashes render at every unmerged boundary between two scheduled
+days, including ones adjacent to a wrap fade fragment** — a real
+ambiguity in the design reference itself: its own "configured" example
+HTML omits the dash on the gap immediately next to Monday's fade-l
+fragment, which would be inconsistent (that gap is a genuine, tappable
+period boundary; omitting its dash there but not elsewhere would make
+the wrap fragment's own boundary silently non-obvious). Reference
+inconsistency assumed to be an authoring omission, not intentional.
+
+**The live preview reuses the real engine (`generatePeriods`/
+`buildWeekSegments`) against a synthetic, log-free `ScheduleVersion`**
+rather than duplicating period-layout logic — a not-yet-created habit is
+just "a version with zero logs." This surfaced two real bugs from the
+exact same root cause (the synthetic version's `effective_from` sitting
+too close to the displayed range), both caught via live interaction
+testing rather than unit tests initially, then covered with regression
+tests afterward:
+1. Setting `effective_from` to "today" cut off every day before today in
+   the displayed week, rendering them as fake rest days instead of real
+   (unfilled) cells.
+2. Even after fixing that to the displayed week's Monday, a wrapping
+   weekly_days group's tail fragment (e.g. Monday's fade-in fragment of a
+   Sa-Su-Mo period) comes from the *previous* week's instance of that
+   group — which never generates if `effective_from` sits exactly at the
+   displayed week's start. Fixed by giving the synthetic version one full
+   extra week of headroom before the displayed range. every_n is exempt
+   from this padding — its `effective_from` is the user's real "Starts"
+   date, and periods genuinely shouldn't exist before it.
+
+Both bugs were specifically about the *preview's own synthetic version*,
+not the real engine — the engine's actual version-boundary/mid-week-
+creation behavior (§"Engine" above) was already correct and is what a
+real "habit created mid-week" case in production live-tested cleanly
+(the wrap group's tail fragment correctly does *not* appear for a
+freshly-created habit, since last week's instance of that group predates
+the habit's own existence — confirmed via a live create→verify→delete
+pass against the real database).

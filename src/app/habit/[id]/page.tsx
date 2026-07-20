@@ -4,12 +4,13 @@
 // renderer (WeekRow) but with no tap/long-press handlers wired up — the
 // brief doesn't describe editing from here, only from the main board.
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { FaintDayHeader } from "@/components/day-header/DayHeader";
 import { WeekRow } from "@/components/week-row/WeekRow";
 import { TokenGate } from "@/components/token-gate/TokenGate";
+import { HabitSheet } from "@/components/habit-sheet/HabitSheet";
 import { addDays, mondayOf, todayISO, formatWeekLabel } from "@/lib/date";
 import { buildWeekSegments } from "@/lib/render/week-segments";
 import { formatScheduleSummary } from "@/lib/render/schedule-summary";
@@ -37,29 +38,25 @@ function AuthedDetail({ token }: { token: string }) {
   const [snapshot, setSnapshot] = useState<HabitsSnapshot | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
+  const load = useCallback(() => {
     fetchHabitsSnapshot(token).then(
-      (data) => {
-        if (!cancelled) setSnapshot(data);
-      },
-      () => {
-        if (!cancelled) setLoadError("Couldn't load this habit. Check your connection and reload.");
-      },
+      (data) => setSnapshot(data),
+      () => setLoadError("Couldn't load this habit. Check your connection and reload."),
     );
-    return () => {
-      cancelled = true;
-    };
   }, [token]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   if (loadError) {
     return <div style={{ maxWidth: 390, margin: "0 auto", padding: "40px 16px", color: "var(--dim-t)", fontSize: 13 }}>{loadError}</div>;
   }
   if (!snapshot) return null;
-  return <HabitDetailContent today={todayISO()} snapshot={snapshot} />;
+  return <HabitDetailContent today={todayISO()} snapshot={snapshot} token={token} onHabitsChanged={load} />;
 }
 
-function HabitDetailContent({ today, snapshot }: { today: string; snapshot: HabitsSnapshot }) {
+function HabitDetailContent({ today, snapshot, token, onHabitsChanged }: { today: string; snapshot: HabitsSnapshot; token: string; onHabitsChanged: () => void }) {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { habit, versions, logs } = useMemo(() => {
@@ -72,6 +69,7 @@ function HabitDetailContent({ today, snapshot }: { today: string; snapshot: Habi
   }, [snapshot, params.id]);
 
   const [weeksLoaded, setWeeksLoaded] = useState(INITIAL_WEEKS);
+  const [editing, setEditing] = useState(false);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   const creationMonday = habit ? mondayOf(habit.createdAt.slice(0, 10)) : today;
@@ -126,7 +124,7 @@ function HabitDetailContent({ today, snapshot }: { today: string; snapshot: Habi
         <button className={styles.btn} onClick={() => router.push("/")} aria-label="Back">
           ‹
         </button>
-        <button className={styles.btn} aria-label="Edit" disabled>
+        <button className={styles.btn} aria-label="Edit" onClick={() => setEditing(true)}>
           ✎
         </button>
       </div>
@@ -175,6 +173,26 @@ function HabitDetailContent({ today, snapshot }: { today: string; snapshot: Habi
       })}
 
       {weeksLoaded < allWeekStarts.length && <div ref={sentinelRef} className={styles.sentinel} />}
+
+      {editing && (
+        <HabitSheet
+          key={habit.id}
+          token={token}
+          today={today}
+          usedColors={snapshot.habits.filter((h) => h.id !== habit.id).map((h) => h.color)}
+          editing={{ habit, version: latestVersion }}
+          onClose={() => setEditing(false)}
+          onSaved={onHabitsChanged}
+          onArchived={() => {
+            onHabitsChanged();
+            router.push("/");
+          }}
+          onDeleted={() => {
+            onHabitsChanged();
+            router.push("/");
+          }}
+        />
+      )}
     </div>
   );
 }

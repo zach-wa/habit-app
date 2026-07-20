@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/app-header/AppHeader";
 import { WeekBoard, type WeekBoardHabit } from "@/components/week-board/WeekBoard";
 import { WeekPager } from "@/components/week-pager/WeekPager";
 import { SlotPopover } from "@/components/slot-popover/SlotPopover";
 import { TokenGate } from "@/components/token-gate/TokenGate";
+import { HabitSheet } from "@/components/habit-sheet/HabitSheet";
 import { mondayOf, todayISO } from "@/lib/date";
 import { DEFAULT_COUNT_TEXT_MODE } from "@/lib/settings";
 import { ApiLogBackend, fetchHabitsSnapshot, type HabitsSnapshot } from "@/lib/sync/api-backend";
@@ -35,20 +36,16 @@ function AuthedHome({ token }: { token: string }) {
   const [snapshot, setSnapshot] = useState<HabitsSnapshot | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
+  const load = useCallback(() => {
     fetchHabitsSnapshot(token).then(
-      (data) => {
-        if (!cancelled) setSnapshot(data);
-      },
-      () => {
-        if (!cancelled) setLoadError("Couldn't load your habits. Check your connection and reload.");
-      },
+      (data) => setSnapshot(data),
+      () => setLoadError("Couldn't load your habits. Check your connection and reload."),
     );
-    return () => {
-      cancelled = true;
-    };
   }, [token]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   if (loadError) {
     return (
@@ -61,7 +58,7 @@ function AuthedHome({ token }: { token: string }) {
   // handle a null snapshot) guarantees useHabitSync's lazy store
   // initializer — which only ever runs on its true first render — sees
   // real data the first time, not an empty placeholder.
-  return <HomeContent today={todayISO()} snapshot={snapshot} token={token} />;
+  return <HomeContent today={todayISO()} snapshot={snapshot} token={token} onHabitsChanged={load} />;
 }
 
 interface ActivePopover {
@@ -71,10 +68,11 @@ interface ActivePopover {
   requiresConfirm: boolean;
 }
 
-function HomeContent({ today, snapshot, token }: { today: string; snapshot: HabitsSnapshot; token: string }) {
+function HomeContent({ today, snapshot, token, onHabitsChanged }: { today: string; snapshot: HabitsSnapshot; token: string; onHabitsChanged: () => void }) {
   const router = useRouter();
   const [visibleWeek, setVisibleWeek] = useState<string | null>(null);
   const [popover, setPopover] = useState<ActivePopover | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const [backend] = useState(() => new ApiLogBackend(token));
 
@@ -120,7 +118,7 @@ function HomeContent({ today, snapshot, token }: { today: string; snapshot: Habi
 
   return (
     <div style={{ maxWidth: 390, margin: "0 auto", padding: "20px 16px 40px" }}>
-      <AppHeader weekStart={visibleWeek ?? mondayOf(today)} />
+      <AppHeader weekStart={visibleWeek ?? mondayOf(today)} onPlusClick={() => setSheetOpen(true)} />
       {habits.length === 0 ? (
         <p style={{ textAlign: "center", color: "var(--dim-t)", fontSize: 13, marginTop: 60 }}>Add your first habit</p>
       ) : (
@@ -153,6 +151,16 @@ function HomeContent({ today, snapshot, token }: { today: string; snapshot: Habi
           anchor={popover.anchor}
           onCommit={handleCommit}
           onClose={() => setPopover(null)}
+        />
+      )}
+      {sheetOpen && (
+        <HabitSheet
+          key="new"
+          token={token}
+          today={today}
+          usedColors={snapshot.habits.map((h) => h.color)}
+          onClose={() => setSheetOpen(false)}
+          onSaved={onHabitsChanged}
         />
       )}
     </div>
