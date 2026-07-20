@@ -9,12 +9,14 @@
   border-radius: 50%;
   position: relative;
   flex-shrink: 0;
+  transition: background 150ms ease-out;
 }
 
 .pill {
   border-radius: 999px;
   position: relative;
   flex-shrink: 0;
+  transition: background 150ms ease-out;
 }
 
 .rest {
