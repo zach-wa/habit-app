@@ -14,6 +14,7 @@ import { ApiLogBackend, fetchHabitsSnapshot, type HabitsSnapshot } from "@/lib/s
 import { useHabitSync } from "@/hooks/use-habit-sync";
 import { nextCount } from "@/lib/interaction/cycle";
 import type { WeekSegment } from "@/lib/render/week-segments";
+import { loadSnapshotCache, saveSnapshotCache } from "@/lib/offline/storage";
 
 const noopSubscribe = () => () => {};
 
@@ -34,12 +35,33 @@ export default function Home() {
 
 function AuthedHome({ token }: { token: string }) {
   const [snapshot, setSnapshot] = useState<HabitsSnapshot | null>(null);
+  const [offline, setOffline] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  // Brief §2: "the app must be fully usable offline for logging." A fetch
+  // failure falls back to the last-known snapshot cached in localStorage
+  // (see src/lib/offline/storage.ts) instead of a bare error screen — the
+  // service worker (public/sw.js) covers the JS/CSS shell needed to boot
+  // this far at all; this covers there being real data to render once it
+  // has. Only shows the hard error state if there's truly nothing to fall
+  // back on (first-ever load, offline, no prior cache).
   const load = useCallback(() => {
     fetchHabitsSnapshot(token).then(
-      (data) => setSnapshot(data),
-      () => setLoadError("Couldn't load your habits. Check your connection and reload."),
+      (data) => {
+        setSnapshot(data);
+        setOffline(false);
+        setLoadError(null);
+        saveSnapshotCache(data);
+      },
+      () => {
+        const cached = loadSnapshotCache();
+        if (cached) {
+          setSnapshot(cached);
+          setOffline(true);
+        } else {
+          setLoadError("Couldn't load your habits. Check your connection and reload.");
+        }
+      },
     );
   }, [token]);
 
@@ -58,7 +80,7 @@ function AuthedHome({ token }: { token: string }) {
   // handle a null snapshot) guarantees useHabitSync's lazy store
   // initializer — which only ever runs on its true first render — sees
   // real data the first time, not an empty placeholder.
-  return <HomeContent today={todayISO()} snapshot={snapshot} token={token} onHabitsChanged={load} />;
+  return <HomeContent today={todayISO()} snapshot={snapshot} token={token} onHabitsChanged={load} offline={offline} />;
 }
 
 interface ActivePopover {
@@ -68,7 +90,19 @@ interface ActivePopover {
   requiresConfirm: boolean;
 }
 
-function HomeContent({ today, snapshot, token, onHabitsChanged }: { today: string; snapshot: HabitsSnapshot; token: string; onHabitsChanged: () => void }) {
+function HomeContent({
+  today,
+  snapshot,
+  token,
+  onHabitsChanged,
+  offline,
+}: {
+  today: string;
+  snapshot: HabitsSnapshot;
+  token: string;
+  onHabitsChanged: () => void;
+  offline: boolean;
+}) {
   const router = useRouter();
   const [visibleWeek, setVisibleWeek] = useState<string | null>(null);
   const [popover, setPopover] = useState<ActivePopover | null>(null);
@@ -119,6 +153,7 @@ function HomeContent({ today, snapshot, token, onHabitsChanged }: { today: strin
   return (
     <div style={{ maxWidth: 390, margin: "0 auto", padding: "20px 16px 40px" }}>
       <AppHeader weekStart={visibleWeek ?? mondayOf(today)} onPlusClick={() => setSheetOpen(true)} />
+      {offline && <p style={{ fontSize: 11, color: "var(--dim-t)", margin: "-14px 2px 14px" }}>Offline — showing your last synced data</p>}
       {habits.length === 0 ? (
         <p style={{ textAlign: "center", color: "var(--dim-t)", fontSize: 13, marginTop: 60 }}>Add your first habit</p>
       ) : (

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { LogSyncStore } from "@/lib/sync/log-store";
 import type { LogBackend } from "@/lib/sync/types";
 import type { HabitLog } from "@/lib/types";
+import { loadPendingWrites, savePendingWrites } from "@/lib/offline/storage";
 
 const FLUSH_RETRY_MS = 15_000;
 
@@ -23,11 +24,25 @@ export function useHabitSync(backend: LogBackend, habitIds: string[], sinceDate:
   const [store] = useState(() => {
     const s = new LogSyncStore();
     s.hydrate(initialLogs);
+    // Restore any writes that were still queued when the app last closed
+    // or reloaded (offline-and-then-reloaded is the case this covers —
+    // an in-memory-only store would silently lose these). Imported after
+    // hydrate so a pending local write correctly wins over the server
+    // snapshot for the same key, same as any other pending entry.
+    s.importPending(loadPendingWrites());
     return s;
   });
 
   const subscribe = useCallback((onChange: () => void) => store.subscribe(onChange), [store]);
   const version = useSyncExternalStore(subscribe, () => store.getVersion(), () => store.getVersion());
+
+  // Keep the persisted pending-writes cache in sync with the store's own
+  // pending set on every change, so a reload at any point — mid-flush,
+  // right after a tap, whenever — never has a wider gap than "since the
+  // last local write" to lose.
+  useEffect(() => {
+    savePendingWrites(store.exportPending());
+  }, [store, version]);
 
   useEffect(() => {
     let cancelled = false;

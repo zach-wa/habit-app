@@ -1,10 +1,14 @@
 import type { Metadata, Viewport } from "next";
+import { ServiceWorkerRegistration } from "@/components/service-worker-registration/ServiceWorkerRegistration";
 import "./globals.css";
 
+// No explicit `manifest`/`icons` metadata fields here — src/app/manifest.ts
+// and icon.tsx/apple-icon.tsx (the file-based conventions) already inject
+// the right <link> tags automatically. Declaring them again here would
+// produce duplicate <link rel="manifest">/<link rel="icon"> tags.
 export const metadata: Metadata = {
   title: "Weeks",
   description: "A calm, precise habit tracker.",
-  manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -28,7 +32,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <ServiceWorkerRegistration />
+      </body>
     </html>
   );
 }

@@ -159,6 +159,44 @@ describe("LogSyncStore — hydrate", () => {
   });
 });
 
+describe("LogSyncStore — exportPending / importPending", () => {
+  it("exports only pending entries, not settled ones", async () => {
+    const store = new LogSyncStore();
+    const backend = new InMemoryLogBackend();
+    store.setCount("h1", "2026-07-15", 1, "2026-07-15T10:00:00.000Z"); // will settle
+    store.setCount("h1", "2026-07-16", 1, "2026-07-16T10:00:00.000Z"); // stays pending
+    await store.flushPending(backend);
+    store.setCount("h1", "2026-07-16", 2, "2026-07-16T11:00:00.000Z"); // re-dirty after settling
+
+    const exported = store.exportPending();
+    expect(exported).toHaveLength(1);
+    expect(exported[0]).toMatchObject({ date: "2026-07-16", count: 2, pending: true });
+  });
+
+  it("a fresh store restored from an export can flush those writes normally", async () => {
+    const original = new LogSyncStore();
+    original.setCount("h1", "2026-07-16", 3, "2026-07-16T10:00:00.000Z");
+    const exported = original.exportPending();
+
+    const restored = new LogSyncStore();
+    restored.importPending(exported);
+    expect(restored.getEntry("h1", "2026-07-16")).toMatchObject({ count: 3, pending: true });
+
+    const backend = new InMemoryLogBackend();
+    await restored.flushPending(backend);
+    expect(restored.getEntry("h1", "2026-07-16")).toMatchObject({ pending: false });
+    expect(backend.upsertCalls).toBe(1);
+  });
+
+  it("importing an empty list is a no-op that doesn't notify", () => {
+    const store = new LogSyncStore();
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.importPending([]);
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
+
 describe("InMemoryLogBackend — last-write-wins contract", () => {
   it("keeps the later write regardless of arrival order", async () => {
     const backend = new InMemoryLogBackend();

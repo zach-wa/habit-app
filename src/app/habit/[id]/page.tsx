@@ -18,6 +18,7 @@ import { computeHabitStats } from "@/lib/engine/habit-stats";
 import { colorForIndex } from "@/lib/types";
 import { DEFAULT_COUNT_TEXT_MODE } from "@/lib/settings";
 import { fetchHabitsSnapshot, type HabitsSnapshot } from "@/lib/sync/api-backend";
+import { loadSnapshotCache, saveSnapshotCache } from "@/lib/offline/storage";
 import styles from "./detail.module.css";
 
 const noopSubscribe = () => () => {};
@@ -40,8 +41,19 @@ function AuthedDetail({ token }: { token: string }) {
 
   const load = useCallback(() => {
     fetchHabitsSnapshot(token).then(
-      (data) => setSnapshot(data),
-      () => setLoadError("Couldn't load this habit. Check your connection and reload."),
+      (data) => {
+        setSnapshot(data);
+        setLoadError(null);
+        saveSnapshotCache(data);
+      },
+      () => {
+        const cached = loadSnapshotCache();
+        if (cached) {
+          setSnapshot(cached);
+        } else {
+          setLoadError("Couldn't load this habit. Check your connection and reload.");
+        }
+      },
     );
   }, [token]);
 

@@ -64,6 +64,26 @@ export class LogSyncStore {
     return [...this.entries.values()].some((e) => e.pending);
   }
 
+  // For persisting queued-but-unsent writes across a reload (brief §2:
+  // "the app must be fully usable offline for logging" — a pending write
+  // sitting only in memory wouldn't survive the user reloading the page
+  // while still offline). Only pending entries are exported; settled ones
+  // are already recoverable from the next hydrate().
+  exportPending(): LocalLogEntry[] {
+    return [...this.entries.values()].filter((e) => e.pending);
+  }
+
+  // Restores previously-exported pending entries on startup, before the
+  // first hydrate() — seq starts fresh per entry (0 is fine; it only needs
+  // to be unique going forward within this store instance, not to match
+  // whatever it was before the reload).
+  importPending(entries: LocalLogEntry[]): void {
+    for (const entry of entries) {
+      this.entries.set(key(entry.habitId, entry.date), { ...entry, pending: true });
+    }
+    if (entries.length > 0) this.notify();
+  }
+
   // Seeds/refreshes local state from a server snapshot, e.g. on initial
   // load. Never overwrites an entry with a local write still in flight —
   // same rule pullRemote uses, since hydrate is really just "a pull with

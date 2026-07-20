@@ -171,3 +171,34 @@ real "habit created mid-week" case in production live-tested cleanly
 freshly-created habit, since last week's instance of that group predates
 the habit's own existence — confirmed via a live create→verify→delete
 pass against the real database).
+
+## PWA shell — offline
+
+**Offline persistence is plain `localStorage`, not IndexedDB**, despite
+brief §2 saying "IndexedDB/localStorage" for the token specifically. The
+two things that need to survive a reload — the last-known data snapshot
+and any queued-but-unflushed log writes — are both small, infrequently-
+written JSON blobs for a single user's habit set; IndexedDB's async,
+transactional API buys nothing here that a synchronous `localStorage.
+setItem` doesn't already give more simply. Revisit only if the data
+volume genuinely grows past what's comfortable as one JSON blob.
+
+**The service worker never touches `/api/*`.** Caching a GET to `/api/
+habits` would risk silently serving stale data indefinitely if the cache
+entry ever won a race against a live request; instead, `/api/*` always
+hits the network and is allowed to fail loudly offline, and the
+*client's own* localStorage snapshot-cache (a separate, deliberate
+mechanism, not an accidental side effect of SW caching) is what actually
+answers "what do I show when there's no network." This keeps "the shell
+can boot offline" (service worker's job) and "there's real data to show
+once it has" (client-side cache fallback) as two distinct, independently
+reasoned-about mechanisms rather than one cache doing double duty badly.
+
+Verified against a real dev-server-down scenario, not just a simulated
+`fetch` rejection: with the Next.js process fully killed, the app still
+booted (service worker served the cached shell), showed the
+"Offline — showing your last synced data" banner with the last-synced
+board state, accepted a tap that applied optimistically and persisted to
+`localStorage`, and — once the server came back and the page reloaded —
+auto-flushed that queued write and confirmed it landed in the real
+database via direct query.
