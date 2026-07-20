@@ -4,7 +4,7 @@
 // directly from the client (brief §2).
 
 import type { LogBackend, LogWrite } from "@/lib/sync/types";
-import type { Habit, HabitLog, ScheduleVersion } from "@/lib/types";
+import type { CountTextMode, Habit, HabitLog, ScheduleVersion, Settings } from "@/lib/types";
 
 export class ApiLogBackend implements LogBackend {
   constructor(private token: string) {}
@@ -33,6 +33,7 @@ export interface HabitsSnapshot {
   habits: Habit[];
   versions: ScheduleVersion[];
   logs: HabitLog[];
+  settings: Settings;
 }
 
 // Full snapshot for the initial page load — every habit currently exists
@@ -42,4 +43,15 @@ export async function fetchHabitsSnapshot(token: string): Promise<HabitsSnapshot
   const res = await fetch("/api/habits", { headers: { "x-app-token": token } });
   if (!res.ok) throw new Error(`fetchHabitsSnapshot failed: ${res.status}`);
   return res.json();
+}
+
+export async function updateCountTextMode(token: string, countTextMode: CountTextMode): Promise<Settings> {
+  const res = await fetch("/api/settings", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "x-app-token": token },
+    body: JSON.stringify({ countTextMode }),
+  });
+  if (!res.ok) throw new Error(`updateCountTextMode failed: ${res.status}`);
+  const data = (await res.json()) as { settings: Settings };
+  return data.settings;
 }

@@ -13,8 +13,7 @@ import { deriveGroups, editorStateFromGroups, initialEditorState, type EditorDay
 import { buildSchedulePreview, formatRecurrenceLine } from "@/lib/render/schedule-preview";
 import { createHabit, deleteHabit, updateHabit } from "@/lib/sync/habit-api";
 import { colorForIndex, PALETTE } from "@/lib/types";
-import type { Habit, ScheduleParams, ScheduleVersion, EveryNUnit } from "@/lib/types";
-import { DEFAULT_COUNT_TEXT_MODE } from "@/lib/settings";
+import type { CountTextMode, Habit, ScheduleParams, ScheduleVersion, EveryNUnit } from "@/lib/types";
 import styles from "./habit-sheet.module.css";
 
 type FrequencyMode = "daily" | "weekly" | "every_n";
@@ -78,6 +77,7 @@ export interface HabitSheetProps {
   token: string;
   today: string;
   usedColors: number[];
+  countTextMode: CountTextMode;
   editing?: { habit: Habit; version: ScheduleVersion } | null;
   onClose: () => void;
   onSaved: (habit: Habit, version: ScheduleVersion) => void;
@@ -85,7 +85,7 @@ export interface HabitSheetProps {
   onDeleted?: (habitId: string) => void;
 }
 
-export function HabitSheet({ token, today, usedColors, editing, onClose, onSaved, onArchived, onDeleted }: HabitSheetProps) {
+export function HabitSheet({ token, today, usedColors, countTextMode, editing, onClose, onSaved, onArchived, onDeleted }: HabitSheetProps) {
   const [draft, setDraft] = useState<Draft>(() =>
     editing
       ? draftFromVersion(editing.habit, editing.version)
@@ -283,7 +283,7 @@ export function HabitSheet({ token, today, usedColors, editing, onClose, onSaved
         <div className={styles.preview}>
           {preview.weeks.map((w) => (
             <div key={w.weekStart} className={styles.pv}>
-              <WeekRow segments={w.segments} color={previewColor} todayCol={null} countTextMode={DEFAULT_COUNT_TEXT_MODE} />
+              <WeekRow segments={w.segments} color={previewColor} todayCol={null} countTextMode={countTextMode} />
             </div>
           ))}
           {recurrenceLine && <div className={styles.recurrenceLine}>{recurrenceLine}</div>}

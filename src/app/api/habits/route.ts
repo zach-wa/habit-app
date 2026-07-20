@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isAuthorized } from "@/lib/auth/check-token";
-import { mapHabit, mapLog, mapScheduleVersion } from "@/lib/supabase/mappers";
+import { mapHabit, mapLog, mapScheduleVersion, mapSettings } from "@/lib/supabase/mappers";
 import { validateScheduleInput } from "@/lib/validation/schedule";
 import type { Database } from "@/lib/types/database";
 
@@ -22,7 +22,7 @@ export async function GET(request: Request) {
 
   const supabase = createAdminClient();
 
-  const [habitsRes, versionsRes, logsQuery] = await Promise.all([
+  const [habitsRes, versionsRes, logsQuery, settingsRes] = await Promise.all([
     supabase.from("habits").select("*"),
     supabase.from("schedule_versions").select("*"),
     (() => {
@@ -30,9 +30,10 @@ export async function GET(request: Request) {
       if (since) q = q.gte("date", since);
       return q;
     })(),
+    supabase.from("settings").select("*").eq("id", true).single(),
   ]);
 
-  if (habitsRes.error || versionsRes.error || logsQuery.error) {
+  if (habitsRes.error || versionsRes.error || logsQuery.error || settingsRes.error) {
     return NextResponse.json({ error: "Failed to load data" }, { status: 500 });
   }
 
@@ -40,6 +41,7 @@ export async function GET(request: Request) {
     habits: habitsRes.data.map(mapHabit),
     versions: versionsRes.data.map(mapScheduleVersion),
     logs: logsQuery.data.map(mapLog),
+    settings: mapSettings(settingsRes.data),
   });
 }
 

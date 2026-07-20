@@ -16,7 +16,6 @@ import { buildWeekSegments } from "@/lib/render/week-segments";
 import { formatScheduleSummary } from "@/lib/render/schedule-summary";
 import { computeHabitStats } from "@/lib/engine/habit-stats";
 import { colorForIndex } from "@/lib/types";
-import { DEFAULT_COUNT_TEXT_MODE } from "@/lib/settings";
 import { fetchHabitsSnapshot, type HabitsSnapshot } from "@/lib/sync/api-backend";
 import { loadSnapshotCache, saveSnapshotCache } from "@/lib/offline/storage";
 import styles from "./detail.module.css";
@@ -179,7 +178,7 @@ function HabitDetailContent({ today, snapshot, token, onHabitsChanged }: { today
         return (
           <div key={weekStart} className={styles.wk}>
             <div className={styles.wlbl}>{formatWeekLabel(weekStart)}</div>
-            <WeekRow segments={segments} color={color} todayCol={null} countTextMode={DEFAULT_COUNT_TEXT_MODE} cellSize={34} />
+            <WeekRow segments={segments} color={color} todayCol={null} countTextMode={snapshot.settings.countTextMode} cellSize={34} />
           </div>
         );
       })}
@@ -192,6 +191,7 @@ function HabitDetailContent({ today, snapshot, token, onHabitsChanged }: { today
           token={token}
           today={today}
           usedColors={snapshot.habits.filter((h) => h.id !== habit.id).map((h) => h.color)}
+          countTextMode={snapshot.settings.countTextMode}
           editing={{ habit, version: latestVersion }}
           onClose={() => setEditing(false)}
           onSaved={onHabitsChanged}

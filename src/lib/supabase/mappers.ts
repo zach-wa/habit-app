@@ -3,11 +3,12 @@
 // consistently.
 
 import type { Database } from "@/lib/types/database";
-import type { Habit, HabitLog, ScheduleParams, ScheduleVersion } from "@/lib/types";
+import type { CountTextMode, Habit, HabitLog, ScheduleParams, ScheduleVersion, Settings } from "@/lib/types";
 
 type HabitRow = Database["public"]["Tables"]["habits"]["Row"];
 type ScheduleVersionRow = Database["public"]["Tables"]["schedule_versions"]["Row"];
 type LogRow = Database["public"]["Tables"]["logs"]["Row"];
+type SettingsRow = Database["public"]["Tables"]["settings"]["Row"];
 
 export function mapHabit(row: HabitRow): Habit {
   return {
@@ -41,4 +42,8 @@ export function mapLog(row: LogRow): HabitLog {
     isSkip: row.is_skip,
     updatedAt: row.updated_at,
   };
+}
+
+export function mapSettings(row: SettingsRow): Settings {
+  return { countTextMode: row.count_text_mode as CountTextMode };
 }

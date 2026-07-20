@@ -9,7 +9,6 @@ import { SlotPopover } from "@/components/slot-popover/SlotPopover";
 import { TokenGate } from "@/components/token-gate/TokenGate";
 import { HabitSheet } from "@/components/habit-sheet/HabitSheet";
 import { mondayOf, todayISO } from "@/lib/date";
-import { DEFAULT_COUNT_TEXT_MODE } from "@/lib/settings";
 import { ApiLogBackend, fetchHabitsSnapshot, type HabitsSnapshot } from "@/lib/sync/api-backend";
 import { useHabitSync } from "@/hooks/use-habit-sync";
 import { nextCount } from "@/lib/interaction/cycle";
@@ -152,7 +151,7 @@ function HomeContent({
 
   return (
     <div style={{ maxWidth: 390, margin: "0 auto", padding: "20px 16px 40px" }}>
-      <AppHeader weekStart={visibleWeek ?? mondayOf(today)} onPlusClick={() => setSheetOpen(true)} />
+      <AppHeader weekStart={visibleWeek ?? mondayOf(today)} onPlusClick={() => setSheetOpen(true)} onTitleLongPress={() => router.push("/settings")} />
       {offline && <p style={{ fontSize: 11, color: "var(--dim-t)", margin: "-14px 2px 14px" }}>Offline — showing your last synced data</p>}
       {habits.length === 0 ? (
         <p style={{ textAlign: "center", color: "var(--dim-t)", fontSize: 13, marginTop: 60 }}>Add your first habit</p>
@@ -168,7 +167,7 @@ function HomeContent({
               storeVersion={version}
               weekStart={weekStart}
               today={today}
-              countTextMode={DEFAULT_COUNT_TEXT_MODE}
+              countTextMode={snapshot.settings.countTextMode}
               onCycle={handleCycle}
               onLongPress={handleLongPress}
               onHabitClick={(habitId) => router.push(`/habit/${habitId}`)}
@@ -194,6 +193,7 @@ function HomeContent({
           token={token}
           today={today}
           usedColors={snapshot.habits.map((h) => h.color)}
+          countTextMode={snapshot.settings.countTextMode}
           onClose={() => setSheetOpen(false)}
           onSaved={onHabitsChanged}
         />
