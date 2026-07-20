@@ -2,7 +2,8 @@
 // five example habits from spec/design-reference.html with several weeks
 // of semi-random log history for visual QA (streaks, partials, misses,
 // skips all represented). Run with `npm run seed`.
-import "dotenv/config";
+import { config } from "dotenv";
+config({ path: ".env.local" });
 import { createClient } from "@supabase/supabase-js";
 import { addDays, todayISO } from "@/lib/date";
 import { generatePeriods } from "@/lib/engine/periods";

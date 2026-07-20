@@ -1,0 +1,17 @@
+// Single-user token storage (brief §2: "remember it in IndexedDB/
+// localStorage"). Plain localStorage — this is one small string, not data
+// that needs IndexedDB's offline-store semantics.
+const TOKEN_KEY = "weeks:app-token";
+
+export function getStoredToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(TOKEN_KEY);
+}
+
+export function setStoredToken(token: string): void {
+  window.localStorage.setItem(TOKEN_KEY, token);
+}
+
+export function clearStoredToken(): void {
+  window.localStorage.removeItem(TOKEN_KEY);
+}

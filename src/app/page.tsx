@@ -1,15 +1,15 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/app-header/AppHeader";
 import { WeekBoard, type WeekBoardHabit } from "@/components/week-board/WeekBoard";
 import { WeekPager } from "@/components/week-pager/WeekPager";
 import { SlotPopover } from "@/components/slot-popover/SlotPopover";
-import { buildMockHabits, type MockHabitBundle } from "@/lib/mock-data";
+import { TokenGate } from "@/components/token-gate/TokenGate";
 import { mondayOf, todayISO } from "@/lib/date";
 import { DEFAULT_COUNT_TEXT_MODE } from "@/lib/settings";
-import { InMemoryLogBackend } from "@/lib/sync/in-memory-backend";
+import { ApiLogBackend, fetchHabitsSnapshot, type HabitsSnapshot } from "@/lib/sync/api-backend";
 import { useHabitSync } from "@/hooks/use-habit-sync";
 import { nextCount } from "@/lib/interaction/cycle";
 import type { WeekSegment } from "@/lib/render/week-segments";
@@ -27,19 +27,41 @@ function useIsClient(): boolean {
 
 export default function Home() {
   const isClient = useIsClient();
-  // Deliberately computed here, not inside HomeContent: useHabitSync holds
-  // its store in a lazy useState initializer, which only ever runs on that
-  // component's true first render. If HomeContent mounted before `today`
-  // was known (i.e. before the client/server gate below resolves), it
-  // would permanently hydrate from empty data. Gating the mount here —
-  // rather than early-returning null from inside HomeContent after its
-  // hooks already ran — guarantees HomeContent's first render always has
-  // real data.
-  const today = isClient ? todayISO() : null;
-  const bundles = useMemo(() => (today ? buildMockHabits(today) : null), [today]);
+  if (!isClient) return null;
+  return <TokenGate>{(token) => <AuthedHome token={token} />}</TokenGate>;
+}
 
-  if (today === null || bundles === null) return null;
-  return <HomeContent today={today} bundles={bundles} />;
+function AuthedHome({ token }: { token: string }) {
+  const [snapshot, setSnapshot] = useState<HabitsSnapshot | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchHabitsSnapshot(token).then(
+      (data) => {
+        if (!cancelled) setSnapshot(data);
+      },
+      () => {
+        if (!cancelled) setLoadError("Couldn't load your habits. Check your connection and reload.");
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  if (loadError) {
+    return (
+      <div style={{ maxWidth: 390, margin: "0 auto", padding: "40px 16px", color: "var(--dim-t)", fontSize: 13 }}>{loadError}</div>
+    );
+  }
+  if (!snapshot) return null;
+
+  // Gating the mount on real data (rather than letting HomeContent itself
+  // handle a null snapshot) guarantees useHabitSync's lazy store
+  // initializer — which only ever runs on its true first render — sees
+  // real data the first time, not an empty placeholder.
+  return <HomeContent today={todayISO()} snapshot={snapshot} token={token} />;
 }
 
 interface ActivePopover {
@@ -49,30 +71,28 @@ interface ActivePopover {
   requiresConfirm: boolean;
 }
 
-function HomeContent({ today, bundles }: { today: string; bundles: MockHabitBundle[] }) {
+function HomeContent({ today, snapshot, token }: { today: string; snapshot: HabitsSnapshot; token: string }) {
   const router = useRouter();
   const [visibleWeek, setVisibleWeek] = useState<string | null>(null);
   const [popover, setPopover] = useState<ActivePopover | null>(null);
 
-  // TODO(task 8/Supabase wiring): swap for the real API-backed LogBackend
-  // once credentials are available. 300ms latency makes the optimistic UI
-  // actually visible to eyeball-verify against, rather than resolving too
-  // fast to see the pending state at all.
-  const [backend] = useState(() => new InMemoryLogBackend({ latencyMs: 300 }));
+  const [backend] = useState(() => new ApiLogBackend(token));
 
-  const habitIds = useMemo(() => bundles.map((b) => b.habit.id), [bundles]);
-  const initialLogs = useMemo(() => bundles.flatMap((b) => b.logs), [bundles]);
-  const sinceDate = bundles.length > 0 ? bundles[0].habit.createdAt.slice(0, 10) : today;
+  const habitIds = useMemo(() => snapshot.habits.map((h) => h.id), [snapshot]);
+  const sinceDate = snapshot.habits.length > 0 ? snapshot.habits.reduce((min, h) => (h.createdAt < min ? h.createdAt : min), snapshot.habits[0].createdAt).slice(0, 10) : today;
 
-  const { store, version } = useHabitSync(backend, habitIds, sinceDate, initialLogs);
+  const { store, version } = useHabitSync(backend, habitIds, sinceDate, snapshot.logs);
 
-  const habits: WeekBoardHabit[] = useMemo(() => bundles.map((b) => ({ habit: b.habit, versions: b.versions })), [bundles]);
+  const habits: WeekBoardHabit[] = useMemo(
+    () => snapshot.habits.map((habit) => ({ habit, versions: snapshot.versions.filter((v) => v.habitId === habit.id) })),
+    [snapshot],
+  );
 
   const earliestWeekStart = useMemo(() => {
-    if (bundles.length === 0) return mondayOf(today);
-    const oldest = bundles.reduce((min, h) => (h.habit.createdAt < min ? h.habit.createdAt : min), bundles[0].habit.createdAt);
+    if (snapshot.habits.length === 0) return mondayOf(today);
+    const oldest = snapshot.habits.reduce((min, h) => (h.createdAt < min ? h.createdAt : min), snapshot.habits[0].createdAt);
     return mondayOf(oldest.slice(0, 10));
-  }, [bundles, today]);
+  }, [snapshot, today]);
 
   function handleCycle(habitId: string, segment: WeekSegment) {
     const next = nextCount(segment.cappedSum, segment.requiredCount);
@@ -101,24 +121,28 @@ function HomeContent({ today, bundles }: { today: string; bundles: MockHabitBund
   return (
     <div style={{ maxWidth: 390, margin: "0 auto", padding: "20px 16px 40px" }}>
       <AppHeader weekStart={visibleWeek ?? mondayOf(today)} />
-      <WeekPager
-        today={today}
-        earliestWeekStart={earliestWeekStart}
-        onVisibleWeekChange={setVisibleWeek}
-        renderWeek={(weekStart) => (
-          <WeekBoard
-            habits={habits}
-            store={store}
-            storeVersion={version}
-            weekStart={weekStart}
-            today={today}
-            countTextMode={DEFAULT_COUNT_TEXT_MODE}
-            onCycle={handleCycle}
-            onLongPress={handleLongPress}
-            onHabitClick={(habitId) => router.push(`/habit/${habitId}`)}
-          />
-        )}
-      />
+      {habits.length === 0 ? (
+        <p style={{ textAlign: "center", color: "var(--dim-t)", fontSize: 13, marginTop: 60 }}>Add your first habit</p>
+      ) : (
+        <WeekPager
+          today={today}
+          earliestWeekStart={earliestWeekStart}
+          onVisibleWeekChange={setVisibleWeek}
+          renderWeek={(weekStart) => (
+            <WeekBoard
+              habits={habits}
+              store={store}
+              storeVersion={version}
+              weekStart={weekStart}
+              today={today}
+              countTextMode={DEFAULT_COUNT_TEXT_MODE}
+              onCycle={handleCycle}
+              onLongPress={handleLongPress}
+              onHabitClick={(habitId) => router.push(`/habit/${habitId}`)}
+            />
+          )}
+        />
+      )}
       {popover && (
         <SlotPopover
           date={popover.segment.periodStart}

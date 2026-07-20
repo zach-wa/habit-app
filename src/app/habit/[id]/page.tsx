@@ -9,13 +9,14 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { FaintDayHeader } from "@/components/day-header/DayHeader";
 import { WeekRow } from "@/components/week-row/WeekRow";
-import { buildMockHabits } from "@/lib/mock-data";
+import { TokenGate } from "@/components/token-gate/TokenGate";
 import { addDays, mondayOf, todayISO, formatWeekLabel } from "@/lib/date";
 import { buildWeekSegments } from "@/lib/render/week-segments";
 import { formatScheduleSummary } from "@/lib/render/schedule-summary";
 import { computeHabitStats } from "@/lib/engine/habit-stats";
 import { colorForIndex } from "@/lib/types";
 import { DEFAULT_COUNT_TEXT_MODE } from "@/lib/settings";
+import { fetchHabitsSnapshot, type HabitsSnapshot } from "@/lib/sync/api-backend";
 import styles from "./detail.module.css";
 
 const noopSubscribe = () => () => {};
@@ -28,24 +29,55 @@ const BATCH_WEEKS = 12;
 
 export default function HabitDetailPage() {
   const isClient = useIsClient();
-  const today = isClient ? todayISO() : null;
-  const bundles = useMemo(() => (today ? buildMockHabits(today) : null), [today]);
-
-  if (today === null || bundles === null) return null;
-  return <HabitDetailContent today={today} bundles={bundles} />;
+  if (!isClient) return null;
+  return <TokenGate>{(token) => <AuthedDetail token={token} />}</TokenGate>;
 }
 
-function HabitDetailContent({ today, bundles }: { today: string; bundles: ReturnType<typeof buildMockHabits> }) {
+function AuthedDetail({ token }: { token: string }) {
+  const [snapshot, setSnapshot] = useState<HabitsSnapshot | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchHabitsSnapshot(token).then(
+      (data) => {
+        if (!cancelled) setSnapshot(data);
+      },
+      () => {
+        if (!cancelled) setLoadError("Couldn't load this habit. Check your connection and reload.");
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  if (loadError) {
+    return <div style={{ maxWidth: 390, margin: "0 auto", padding: "40px 16px", color: "var(--dim-t)", fontSize: 13 }}>{loadError}</div>;
+  }
+  if (!snapshot) return null;
+  return <HabitDetailContent today={todayISO()} snapshot={snapshot} />;
+}
+
+function HabitDetailContent({ today, snapshot }: { today: string; snapshot: HabitsSnapshot }) {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const bundle = bundles.find((b) => b.habit.id === params.id);
+  const { habit, versions, logs } = useMemo(() => {
+    const h = snapshot.habits.find((candidate) => candidate.id === params.id);
+    return {
+      habit: h,
+      versions: h ? snapshot.versions.filter((v) => v.habitId === h.id) : [],
+      logs: h ? snapshot.logs.filter((l) => l.habitId === h.id) : [],
+    };
+  }, [snapshot, params.id]);
 
   const [weeksLoaded, setWeeksLoaded] = useState(INITIAL_WEEKS);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
-  const creationMonday = bundle ? mondayOf(bundle.habit.createdAt.slice(0, 10)) : today;
+  const creationMonday = habit ? mondayOf(habit.createdAt.slice(0, 10)) : today;
+  const habitId = habit?.id;
   const allWeekStarts = useMemo(() => {
-    if (!bundle) return [];
+    if (!habitId) return [];
     const weeks: string[] = [];
     let w = mondayOf(today);
     while (w >= creationMonday) {
@@ -53,7 +85,7 @@ function HabitDetailContent({ today, bundles }: { today: string; bundles: Return
       w = addDays(w, -7);
     }
     return weeks;
-  }, [bundle, today, creationMonday]);
+  }, [habitId, today, creationMonday]);
 
   useEffect(() => {
     const el = sentinelRef.current;
@@ -70,7 +102,7 @@ function HabitDetailContent({ today, bundles }: { today: string; bundles: Return
     return () => observer.disconnect();
   }, [allWeekStarts.length]);
 
-  if (!bundle) {
+  if (!habit) {
     return (
       <div style={{ maxWidth: 390, margin: "0 auto", padding: "20px 16px 40px" }}>
         <p style={{ color: "var(--dim-t)", fontSize: 13 }}>Habit not found.</p>
@@ -81,7 +113,6 @@ function HabitDetailContent({ today, bundles }: { today: string; bundles: Return
     );
   }
 
-  const { habit, versions, logs } = bundle;
   const color = colorForIndex(habit.color);
   const latestVersion = [...versions].sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : 1)).at(-1)!;
   const stats = computeHabitStats(habit.id, versions, logs, today, creationMonday);
