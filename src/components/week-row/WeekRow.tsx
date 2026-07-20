@@ -81,9 +81,12 @@ function Slot({
 
   // Future slots and true rest days (no period at all) are never
   // interactive. A skipped slot's dot(s) can still be long-pressed (to
-  // unskip), just never tapped directly.
-  const isTappable = segment.status !== null && segment.status !== "future" && segment.status !== "skipped";
-  const isLongPressable = segment.status !== null && segment.status !== "future";
+  // unskip), just never tapped directly. Read-only usages (detail-view
+  // history, creation-sheet preview) pass no onCycle/onLongPress at all —
+  // gate on that too, not just segment status, so those don't render as
+  // (non-functional) role="button" tab stops.
+  const isTappable = segment.status !== null && segment.status !== "future" && segment.status !== "skipped" && !!onCycle;
+  const isLongPressable = segment.status !== null && segment.status !== "future" && !!onLongPress;
   const isDirect = isTappable && (directlyEditable?.has(segment.periodStart) ?? false);
 
   function clearTimer() {

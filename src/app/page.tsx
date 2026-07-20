@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/app-header/AppHeader";
 import { WeekBoard, type WeekBoardHabit } from "@/components/week-board/WeekBoard";
 import { WeekPager } from "@/components/week-pager/WeekPager";
@@ -49,6 +50,7 @@ interface ActivePopover {
 }
 
 function HomeContent({ today, bundles }: { today: string; bundles: MockHabitBundle[] }) {
+  const router = useRouter();
   const [visibleWeek, setVisibleWeek] = useState<string | null>(null);
   const [popover, setPopover] = useState<ActivePopover | null>(null);
 
@@ -113,6 +115,7 @@ function HomeContent({ today, bundles }: { today: string; bundles: MockHabitBund
             countTextMode={DEFAULT_COUNT_TEXT_MODE}
             onCycle={handleCycle}
             onLongPress={handleLongPress}
+            onHabitClick={(habitId) => router.push(`/habit/${habitId}`)}
           />
         )}
       />

@@ -15,11 +15,12 @@ export function DayHeader({ weekStart, today, showToday = true }: { weekStart: s
   );
 }
 
-// Detail view: faint letter-only labels, no dates, no today chip.
+// Detail view: faint letter-only labels, no dates, no today chip. Offset by
+// 70px (the week-label column's width there), not the main view's 60px.
 export function FaintDayHeader() {
   const labels = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
   return (
-    <div className={styles.hdr}>
+    <div className={styles.hdr} style={{ marginLeft: 70 }}>
       {labels.map((label) => (
         <div key={label} className={`${styles.hd} ${styles.faint}`}>
           <span className={styles.dl}>{label}</span>
