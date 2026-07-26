@@ -6,8 +6,9 @@
 // drag-to-reorder, so the platform's own snap behavior is simpler and
 // smoother than reimplementing it.
 //
-// Bounds (brief §12, "known gap," suggested default): back to the oldest
-// habit's creation, forward one week only.
+// Bounds: back to the oldest habit's earliest schedule data, forward
+// 4 weeks past the current real-world week (revised from the brief's
+// suggested 1-week default per explicit product decision).
 
 import { useEffect, useRef, useState } from "react";
 import { addDays, mondayOf } from "@/lib/date";
@@ -20,7 +21,7 @@ export interface WeekPagerProps {
   onVisibleWeekChange?: (weekStart: string) => void;
 }
 
-const FORWARD_WEEKS = 1;
+const FORWARD_WEEKS = 4;
 
 function buildWeeks(today: string, earliestWeekStart: string): string[] {
   const currentMonday = mondayOf(today);

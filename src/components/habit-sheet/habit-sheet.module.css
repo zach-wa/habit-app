@@ -52,6 +52,13 @@
   margin-bottom: 18px;
   width: 100%;
   color: var(--text);
+  border: none;
+  outline: none;
+}
+
+.field:focus {
+  outline: none;
+  box-shadow: none;
 }
 
 .field::placeholder {
@@ -61,7 +68,11 @@
 .picker {
   display: grid;
   grid-template-columns: repeat(7, 36px);
-  gap: 11px;
+  column-gap: 11px;
+  /* Taller than column-gap on purpose — clearance for the selected ring
+     (drawn outset, below) plus the used-indicator dot without either one
+     touching the other or the next row. See .swSel/.swUsed. */
+  row-gap: 20px;
   justify-content: center;
   margin-bottom: 22px;
 }
@@ -74,13 +85,17 @@
 }
 
 .swSel {
+  /* Outset, at the swatch's own outer edge — the circle itself must stay
+     the same 36px size as every unselected swatch, never shrink to fit
+     inside the ring. Clearance from the used-dot below comes from the
+     grid's own row-gap (20px), not from shrinking anything here. */
   box-shadow: 0 0 0 2px var(--sheet), 0 0 0 4px var(--text);
 }
 
 .swUsed::after {
   content: "";
   position: absolute;
-  bottom: -7px;
+  bottom: -12px;
   left: 50%;
   transform: translateX(-50%);
   width: 4px;
@@ -94,7 +109,10 @@
   background: var(--socket);
   border-radius: 999px;
   padding: 3px;
-  margin-bottom: 12px;
+  /* Matches .preview's margin-bottom and .secondaryRow's margin-top — the
+     sheet's three major vertical gaps (toggle→subtoggle, preview→Save,
+     Save→Archive/Delete) are kept equal on purpose, not incidental. */
+  margin-bottom: 18px;
 }
 
 .segItem {
@@ -192,6 +210,14 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  border: none;
+  outline: none;
+  color: var(--text);
+}
+
+.unit:focus {
+  outline: none;
+  box-shadow: none;
 }
 
 .unit span {
@@ -358,7 +384,9 @@
 .secondaryRow {
   display: flex;
   gap: 10px;
-  margin-top: 10px;
+  /* Matches .seg's margin-bottom and .preview's margin-bottom — see the
+     comment on .seg. */
+  margin-top: 18px;
 }
 
 .archiveBtn {

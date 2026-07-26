@@ -57,7 +57,16 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/habits
     if (typeof effectiveFrom !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom)) {
       return NextResponse.json({ error: "Invalid effectiveFrom" }, { status: 400 });
     }
-    const validated = validateScheduleInput(body);
+    // `validateScheduleInput` expects a flat { params, timesPerPeriod }
+    // shape — that's exactly what POST /api/habits sends at its top level,
+    // but PATCH's client (updateHabit) nests it under `schedule` instead
+    // (to keep it alongside sibling fields like name/color/archived on the
+    // same request). Passing the outer `body` here always failed
+    // validation once a schedule change was actually included in an edit
+    // (body.params/timesPerPeriod are undefined at the top level) — the
+    // root cause of "Couldn't save. Try again." on any edit that changes
+    // the schedule type (e.g. Daily -> Weekly), not a client-side glitch.
+    const validated = validateScheduleInput(schedule);
     if (!validated) {
       return NextResponse.json({ error: "Invalid schedule" }, { status: 400 });
     }

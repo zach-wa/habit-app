@@ -11,18 +11,23 @@ export interface HabitRowProps {
   segments: WeekSegment[];
   todayCol: number | null;
   countTextMode: CountTextMode;
+  // false when a frozen HabitLabelColumn renders the name instead — see
+  // WeekBoard's showLabels prop.
+  showLabel?: boolean;
   onLabelClick?: () => void;
   directlyEditable?: Set<string>;
   onCycle?: (segment: WeekSegment) => void;
   onLongPress?: (segment: WeekSegment, anchor: { top: number; left: number }) => void;
 }
 
-export function HabitRow({ name, color, segments, todayCol, countTextMode, onLabelClick, directlyEditable, onCycle, onLongPress }: HabitRowProps) {
+export function HabitRow({ name, color, segments, todayCol, countTextMode, showLabel = true, onLabelClick, directlyEditable, onCycle, onLongPress }: HabitRowProps) {
   return (
     <div className={styles.row}>
-      <div className={styles.lbl} onClick={onLabelClick}>
-        {name}
-      </div>
+      {showLabel && (
+        <div className={styles.lbl} onClick={onLabelClick}>
+          {name}
+        </div>
+      )}
       <WeekRow
         segments={segments}
         color={color}

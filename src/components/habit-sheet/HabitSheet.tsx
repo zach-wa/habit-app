@@ -108,11 +108,22 @@ export function HabitSheet({ token, today, usedColors, countTextMode, editing, o
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  // The Starts field is creation-only (see the JSX below — it's not even
+  // rendered when editing). For an in-progress edit, `draft.starts` is
+  // still whatever draftFromVersion populated it with (the *original*
+  // habit's start date, frozen from before this edit began) — every_n's
+  // `anchor` param must not silently keep reusing that stale value for a
+  // *new* schedule version. `effectiveDraft` substitutes `today` for
+  // `starts` while editing, consistently for both the save payload and
+  // the preview shown while editing (so they never disagree about what
+  // "Save changes" would actually produce).
+  const effectiveDraft = useMemo(() => (editing ? { ...draft, starts: today } : draft), [draft, editing, today]);
+
   const scheduleChanged = useMemo(() => {
     if (!editing) return true;
-    const next = draftToSchedule(draft);
+    const next = draftToSchedule(effectiveDraft);
     return JSON.stringify(next.params) !== JSON.stringify(editing.version.params) || next.timesPerPeriod !== editing.version.timesPerPeriod;
-  }, [draft, editing]);
+  }, [effectiveDraft, editing]);
 
   const canCreate = draft.name.trim().length > 0 && draft.color !== null;
 
@@ -121,7 +132,7 @@ export function HabitSheet({ token, today, usedColors, countTextMode, editing, o
     setSaving(true);
     setError(null);
     try {
-      const { params, timesPerPeriod } = draftToSchedule(draft);
+      const { params, timesPerPeriod } = draftToSchedule(effectiveDraft);
       if (editing) {
         const result = await updateHabit(token, editing.habit.id, {
           name: draft.name.trim(),
@@ -130,7 +141,13 @@ export function HabitSheet({ token, today, usedColors, countTextMode, editing, o
         });
         onSaved(result.habit, result.version ?? editing.version);
       } else {
-        const result = await createHabit(token, { name: draft.name.trim(), color: draft.color, effectiveFrom: today, params, timesPerPeriod });
+        // effectiveFrom is the user's chosen Starts date here, not
+        // hardcoded to `today` — backdating this is the whole point of
+        // the Starts field, and it must match what draftToSchedule used
+        // for every_n's own `anchor` param (both come from draft.starts),
+        // or the schedule_version's active-range floor and its own grid
+        // anchor would disagree about where periods actually start.
+        const result = await createHabit(token, { name: draft.name.trim(), color: draft.color, effectiveFrom: draft.starts, params, timesPerPeriod });
         onSaved(result.habit, result.version);
       }
       onClose();
@@ -173,7 +190,7 @@ export function HabitSheet({ token, today, usedColors, countTextMode, editing, o
     }
   }
 
-  const schedule = draftToSchedule(draft);
+  const schedule = draftToSchedule(effectiveDraft);
   const preview = buildSchedulePreview(schedule, today);
   const previewColor = draft.color !== null ? colorForIndex(draft.color) : "var(--dim-t)";
   const recurrenceLine = preview.capped ? formatRecurrenceLine(schedule) : null;
@@ -264,19 +281,22 @@ export function HabitSheet({ token, today, usedColors, countTextMode, editing, o
               </div>
             </div>
             <StepLine label="Times per period" value={draft.everyTimesPerPeriod} min={1} onChange={(v) => setDraft((d) => ({ ...d, everyTimesPerPeriod: v }))} />
-            <div className={styles.stepline}>
-              Starts
-              <div className={styles.stepRight}>
-                <input
-                  type="date"
-                  value={draft.starts}
-                  onChange={(e) => setDraft((d) => ({ ...d, starts: e.target.value }))}
-                  className={styles.unit}
-                  style={{ colorScheme: "dark" }}
-                />
-              </div>
-            </div>
           </>
+        )}
+
+        {!editing && (
+          <div className={styles.stepline}>
+            Starts
+            <div className={styles.stepRight}>
+              <input
+                type="date"
+                value={draft.starts}
+                onChange={(e) => setDraft((d) => ({ ...d, starts: e.target.value }))}
+                className={styles.unit}
+                style={{ colorScheme: "dark" }}
+              />
+            </div>
+          </div>
         )}
 
         <div className={styles.prevlbl}>Preview</div>

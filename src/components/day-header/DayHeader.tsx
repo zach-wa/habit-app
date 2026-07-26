@@ -1,10 +1,20 @@
 import { buildDayColumns } from "@/lib/render/day-columns";
 import styles from "./day-header.module.css";
 
-export function DayHeader({ weekStart, today, showToday = true }: { weekStart: string; today: string; showToday?: boolean }) {
+export function DayHeader({
+  weekStart,
+  today,
+  showToday = true,
+  offsetLabel = true,
+}: {
+  weekStart: string;
+  today: string;
+  showToday?: boolean;
+  offsetLabel?: boolean; // false when rendered inside a labelless page beside a frozen HabitLabelColumn
+}) {
   const columns = buildDayColumns(weekStart, today);
   return (
-    <div className={styles.hdr}>
+    <div className={styles.hdr} style={offsetLabel ? undefined : { marginLeft: 0 }}>
       {columns.map((col) => (
         <div key={col.date} className={`${styles.hd} ${showToday && col.isToday ? styles.today : ""}`}>
           <span className={styles.dl}>{col.weekdayLabel}</span>

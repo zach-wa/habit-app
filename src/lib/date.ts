@@ -99,12 +99,12 @@ export function formatFriendlyDate(iso: string): string {
   return `${WEEKDAY_LABELS_LONG[dayIndex(iso) - 1]} ${MONTH_NAMES[Number(m) - 1]} ${Number(d)}`;
 }
 
+// Always zero-padded MM/DD on both sides (e.g. "07/20-07/26"), regardless
+// of whether the week crosses a month boundary — item 2: must read as one
+// consistent, single-line shape rather than switching format mid-string.
 export function formatWeekLabel(mondayIso: string): string {
   const sunday = addDays(mondayIso, 6);
   const [, mm1, dd1] = mondayIso.split("-");
   const [, mm2, dd2] = sunday.split("-");
-  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const startLabel = `${monthNames[Number(mm1) - 1]} ${Number(dd1)}`;
-  const endLabel = mm1 === mm2 ? String(Number(dd2)).padStart(2, "0") : `${monthNames[Number(mm2) - 1]} ${String(Number(dd2)).padStart(2, "0")}`;
-  return `${startLabel}–${endLabel}`;
+  return `${mm1}/${dd1}-${mm2}/${dd2}`;
 }

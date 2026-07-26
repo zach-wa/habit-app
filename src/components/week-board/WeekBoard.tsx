@@ -12,14 +12,12 @@ import { mondayOf } from "@/lib/date";
 import { buildWeekSegments, type WeekSegment } from "@/lib/render/week-segments";
 import { directlyEditablePeriodStarts } from "@/lib/interaction/editability";
 import { todayColumnIndex } from "@/lib/render/day-columns";
+import { visibleSortedHabits, type WeekBoardHabit } from "@/lib/render/habit-rows";
 import { colorForIndex } from "@/lib/types";
 import type { LogSyncStore } from "@/lib/sync/log-store";
-import type { Habit, HabitLog, ScheduleVersion, CountTextMode } from "@/lib/types";
+import type { HabitLog, CountTextMode } from "@/lib/types";
 
-export interface WeekBoardHabit {
-  habit: Habit;
-  versions: ScheduleVersion[];
-}
+export type { WeekBoardHabit } from "@/lib/render/habit-rows";
 
 export interface WeekBoardProps {
   habits: WeekBoardHabit[];
@@ -28,6 +26,10 @@ export interface WeekBoardProps {
   weekStart: string;
   today: string;
   countTextMode: CountTextMode;
+  // false when a frozen HabitLabelColumn is rendered alongside the pager
+  // instead — see src/app/page.tsx (item 4: "habit-name column should stay
+  // fixed during horizontal scroll").
+  showLabels?: boolean;
   onHabitClick?: (habitId: string) => void;
   onCycle?: (habitId: string, segment: WeekSegment) => void;
   onLongPress?: (habitId: string, segment: WeekSegment, anchor: { top: number; left: number }, directlyEditable: boolean) => void;
@@ -40,15 +42,13 @@ function storeLogsFor(store: LogSyncStore, habitId: string): HabitLog[] {
     .map((e) => ({ id: `${e.habitId}:${e.date}`, habitId: e.habitId, date: e.date, count: e.count, isSkip: e.isSkip, updatedAt: e.updatedAt }));
 }
 
-export function WeekBoard({ habits, store, storeVersion, weekStart, today, countTextMode, onHabitClick, onCycle, onLongPress }: WeekBoardProps) {
+export function WeekBoard({ habits, store, storeVersion, weekStart, today, countTextMode, showLabels = true, onHabitClick, onCycle, onLongPress }: WeekBoardProps) {
   const isCurrentWeek = weekStart === mondayOf(today);
   const todayCol = isCurrentWeek ? todayColumnIndex(weekStart, today) : null;
 
   const rows = useMemo(
     () =>
-      habits
-        .filter((h) => !h.habit.archivedAt)
-        .sort((a, b) => a.habit.sortOrder - b.habit.sortOrder)
+      visibleSortedHabits(habits)
         .map(({ habit, versions }) => {
           const logs = storeLogsFor(store, habit.id);
           return {
@@ -66,7 +66,7 @@ export function WeekBoard({ habits, store, storeVersion, weekStart, today, count
 
   return (
     <div>
-      <DayHeader weekStart={weekStart} today={today} showToday={isCurrentWeek} />
+      <DayHeader weekStart={weekStart} today={today} showToday={isCurrentWeek} offsetLabel={showLabels} />
       {rows.map(({ habit, segments, directlyEditable }) => (
         <HabitRow
           key={habit.id}
@@ -75,6 +75,7 @@ export function WeekBoard({ habits, store, storeVersion, weekStart, today, count
           segments={segments}
           todayCol={todayCol}
           countTextMode={countTextMode}
+          showLabel={showLabels}
           onLabelClick={onHabitClick ? () => onHabitClick(habit.id) : undefined}
           directlyEditable={directlyEditable}
           onCycle={onCycle ? (segment) => onCycle(habit.id, segment) : undefined}

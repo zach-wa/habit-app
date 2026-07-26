@@ -1,0 +1,42 @@
+.col {
+  width: 60px;
+  flex-shrink: 0;
+}
+
+.headerSpacer {
+  /* visibility:hidden already keeps this invisible and non-interactive, so
+     it doesn't need overflow:hidden to avoid a visual bleed — and adding
+     overflow:hidden here would make this element a new block-formatting
+     context, which blocks the DayHeader child's own margin-bottom from
+     collapsing with the first row below (the same collapse the real,
+     unwrapped DayHeader gets in WeekBoard), silently adding 9px of extra
+     height and misaligning every row against the day-grid beside it. */
+  visibility: hidden;
+  width: 60px;
+}
+
+.lblRow {
+  display: flex;
+  align-items: center;
+  height: 35px;
+  margin: 9px 0;
+  cursor: pointer;
+  position: relative;
+  /* This is a drag-reorder handle, not a scrollable area — without this,
+     a touch drag starting here would fight the page's native vertical
+     scroll instead of moving the row. */
+  touch-action: none;
+}
+
+.lbl {
+  width: 60px;
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--dim-t);
+  padding-right: 7px;
+  text-align: left;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

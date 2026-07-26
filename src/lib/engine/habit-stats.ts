@@ -15,7 +15,7 @@ export interface HabitStats {
   unit: StatsUnit;
 }
 
-export function computeHabitStats(habitId: string, versions: ScheduleVersion[], logs: HabitLog[], today: string, sinceDate: string): HabitStats {
+export function computeHabitStats(habitId: string, versions: ScheduleVersion[], logs: HabitLog[], today: string, sinceDate: string, rateWindowDays = 30): HabitStats {
   const periods = generatePeriods(habitId, versions, sinceDate, today);
   const statuses = computeStatuses(periods, logs, today);
   const streak = computeStreak(statuses);
@@ -26,7 +26,7 @@ export function computeHabitStats(habitId: string, versions: ScheduleVersion[], 
   return {
     currentStreak: streak.current,
     bestStreak: streak.best,
-    rollingRate: rollingRate(statuses, today, 30),
+    rollingRate: rollingRate(statuses, today, rateWindowDays),
     total: totalCompleted(statuses),
     unit,
   };

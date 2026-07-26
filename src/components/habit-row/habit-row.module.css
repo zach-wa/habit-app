@@ -1,6 +1,7 @@
 .row {
   display: flex;
   align-items: center;
+  height: 35px;
   margin: 9px 0;
 }
 

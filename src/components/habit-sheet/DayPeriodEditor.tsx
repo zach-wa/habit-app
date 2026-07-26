@@ -42,14 +42,14 @@ export function DayPeriodEditor({ state, onToggleDay, onToggleGap }: DayPeriodEd
       </div>
 
       <div className={styles.editor}>
-        <EndGap active={wrapDashed} onClick={() => onToggleGap(6)} justify="flex-start" />
+        <EndGap tappable={wrapActive} dashed={wrapDashed} onClick={() => onToggleGap(6)} justify="flex-start" />
         {segments.map((seg, i) => (
           <span key={`${seg.startCol}-${seg.kind}`} style={{ display: "contents" }}>
             <Segment segment={seg} onToggleDay={onToggleDay} onToggleGap={onToggleGap} />
             {i < segments.length - 1 && <BetweenGap dayOn={dayOn} merged={merged} gapIndex={seg.startCol + seg.span - 1} onClick={onToggleGap} />}
           </span>
         ))}
-        <EndGap active={wrapDashed} onClick={() => onToggleGap(6)} justify="flex-end" />
+        <EndGap tappable={wrapActive} dashed={wrapDashed} onClick={() => onToggleGap(6)} justify="flex-end" />
       </div>
     </div>
   );
@@ -65,10 +65,17 @@ function BetweenGap({ dayOn, merged, gapIndex, onClick }: { dayOn: boolean[]; me
   );
 }
 
-function EndGap({ active, onClick, justify }: { active: boolean; onClick: () => void; justify: "flex-start" | "flex-end" }) {
+// `tappable` (both Su and Mo scheduled) must gate click-ability
+// independently of `dashed` (currently unmerged) — the wrap gap needs to
+// stay tappable even once merged, to toggle back to split, the same as
+// every internal gap already does via BetweenGap. Conflating the two
+// (gating onClick on `dashed` alone) was the bug: once merged, `dashed`
+// goes false and the handler disappeared entirely, making the wrap gap
+// permanently un-splittable.
+function EndGap({ tappable, dashed, onClick, justify }: { tappable: boolean; dashed: boolean; onClick: () => void; justify: "flex-start" | "flex-end" }) {
   return (
-    <div className={styles.endgap} onClick={active ? onClick : undefined} style={{ justifyContent: justify, cursor: active ? "pointer" : "default" }}>
-      {active && <div className={styles.gapDash} />}
+    <div className={styles.endgap} onClick={tappable ? onClick : undefined} style={{ justifyContent: justify, cursor: tappable ? "pointer" : "default" }}>
+      {dashed && <div className={styles.gapDash} />}
     </div>
   );
 }

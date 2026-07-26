@@ -48,3 +48,14 @@ export async function deleteHabit(token: string, habitId: string): Promise<void>
   });
   if (!res.ok) throw new Error(`deleteHabit failed: ${res.status}`);
 }
+
+// Drag-reorder (main view, press-and-drag a habit row). `orderedIds` is
+// the full new visible order; the server sets sort_order to each id's index.
+export async function reorderHabits(token: string, orderedIds: string[]): Promise<void> {
+  const res = await fetch("/api/habits/reorder", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "x-app-token": token },
+    body: JSON.stringify({ ids: orderedIds }),
+  });
+  if (!res.ok) throw new Error(`reorderHabits failed: ${res.status}`);
+}

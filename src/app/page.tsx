@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/app-header/AppHeader";
 import { WeekBoard, type WeekBoardHabit } from "@/components/week-board/WeekBoard";
 import { WeekPager } from "@/components/week-pager/WeekPager";
+import { HabitLabelColumn } from "@/components/habit-label-column/HabitLabelColumn";
 import { SlotPopover } from "@/components/slot-popover/SlotPopover";
 import { TokenGate } from "@/components/token-gate/TokenGate";
 import { HabitSheet } from "@/components/habit-sheet/HabitSheet";
 import { mondayOf, todayISO } from "@/lib/date";
 import { ApiLogBackend, fetchHabitsSnapshot, type HabitsSnapshot } from "@/lib/sync/api-backend";
+import { reorderHabits } from "@/lib/sync/habit-api";
 import { useHabitSync } from "@/hooks/use-habit-sync";
 import { nextCount } from "@/lib/interaction/cycle";
 import type { WeekSegment } from "@/lib/render/week-segments";
@@ -45,7 +47,7 @@ function AuthedHome({ token }: { token: string }) {
   // has. Only shows the hard error state if there's truly nothing to fall
   // back on (first-ever load, offline, no prior cache).
   const load = useCallback(() => {
-    fetchHabitsSnapshot(token).then(
+    return fetchHabitsSnapshot(token).then(
       (data) => {
         setSnapshot(data);
         setOffline(false);
@@ -99,7 +101,7 @@ function HomeContent({
   today: string;
   snapshot: HabitsSnapshot;
   token: string;
-  onHabitsChanged: () => void;
+  onHabitsChanged: () => Promise<void>;
   offline: boolean;
 }) {
   const router = useRouter();
@@ -109,21 +111,52 @@ function HomeContent({
 
   const [backend] = useState(() => new ApiLogBackend(token));
 
+  // Optimistic order after a drag-reorder (item 7) — patches each affected
+  // habit's own sortOrder to match its new index, rather than tracking a
+  // separate "display order" the label column and board could disagree
+  // on: both derive their row order from habits[].habit.sortOrder via the
+  // same visibleSortedHabits helper, so patching it here keeps them
+  // automatically in sync with no extra plumbing.
+  const [orderOverride, setOrderOverride] = useState<string[] | null>(null);
+
   const habitIds = useMemo(() => snapshot.habits.map((h) => h.id), [snapshot]);
-  const sinceDate = snapshot.habits.length > 0 ? snapshot.habits.reduce((min, h) => (h.createdAt < min ? h.createdAt : min), snapshot.habits[0].createdAt).slice(0, 10) : today;
+
+  // A habit's true start date is the earliest schedule_versions.effective_from
+  // for it, not habits.createdAt (a DB insert-time audit timestamp that isn't
+  // backdated when a habit's first version is created with an earlier
+  // effectiveFrom, e.g. via seeding or a backdated "Starts" date).
+  const earliestEffectiveFrom = snapshot.versions.length > 0 ? snapshot.versions.reduce((min, v) => (v.effectiveFrom < min ? v.effectiveFrom : min), snapshot.versions[0].effectiveFrom) : today;
+
+  const sinceDate = earliestEffectiveFrom;
 
   const { store, version } = useHabitSync(backend, habitIds, sinceDate, snapshot.logs);
 
-  const habits: WeekBoardHabit[] = useMemo(
-    () => snapshot.habits.map((habit) => ({ habit, versions: snapshot.versions.filter((v) => v.habitId === habit.id) })),
-    [snapshot],
-  );
+  const habits: WeekBoardHabit[] = useMemo(() => {
+    const base = snapshot.habits.map((habit) => ({ habit, versions: snapshot.versions.filter((v) => v.habitId === habit.id) }));
+    if (!orderOverride) return base;
+    const orderIndex = new Map(orderOverride.map((id, i) => [id, i]));
+    return base.map(({ habit, versions }) => (orderIndex.has(habit.id) ? { habit: { ...habit, sortOrder: orderIndex.get(habit.id)! }, versions } : { habit, versions }));
+  }, [snapshot, orderOverride]);
 
-  const earliestWeekStart = useMemo(() => {
-    if (snapshot.habits.length === 0) return mondayOf(today);
-    const oldest = snapshot.habits.reduce((min, h) => (h.createdAt < min ? h.createdAt : min), snapshot.habits[0].createdAt);
-    return mondayOf(oldest.slice(0, 10));
-  }, [snapshot, today]);
+  const earliestWeekStart = useMemo(() => mondayOf(earliestEffectiveFrom), [earliestEffectiveFrom]);
+
+  async function handleReorderHabits(orderedIds: string[]) {
+    setOrderOverride(orderedIds);
+    try {
+      await reorderHabits(token, orderedIds);
+    } catch {
+      // ignore — the refresh below resyncs to the true server state either way
+    }
+    await onHabitsChanged();
+    setOrderOverride(null);
+  }
+
+  // Live preview while a drag is in progress (not yet dropped) — keeps
+  // the day-grid's row order in step with the label column's own preview,
+  // rather than only jumping to match once the drag ends.
+  function handleDragPreview(orderedIds: string[] | null) {
+    setOrderOverride(orderedIds);
+  }
 
   function handleCycle(habitId: string, segment: WeekSegment) {
     const next = nextCount(segment.cappedSum, segment.requiredCount);
@@ -156,24 +189,35 @@ function HomeContent({
       {habits.length === 0 ? (
         <p style={{ textAlign: "center", color: "var(--dim-t)", fontSize: 13, marginTop: 60 }}>Add your first habit</p>
       ) : (
-        <WeekPager
-          today={today}
-          earliestWeekStart={earliestWeekStart}
-          onVisibleWeekChange={setVisibleWeek}
-          renderWeek={(weekStart) => (
-            <WeekBoard
-              habits={habits}
-              store={store}
-              storeVersion={version}
-              weekStart={weekStart}
+        <div style={{ display: "flex" }}>
+          <HabitLabelColumn
+            habits={habits}
+            today={today}
+            onHabitClick={(habitId) => router.push(`/habit/${habitId}`)}
+            onReorder={handleReorderHabits}
+            onDragPreview={handleDragPreview}
+          />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <WeekPager
               today={today}
-              countTextMode={snapshot.settings.countTextMode}
-              onCycle={handleCycle}
-              onLongPress={handleLongPress}
-              onHabitClick={(habitId) => router.push(`/habit/${habitId}`)}
+              earliestWeekStart={earliestWeekStart}
+              onVisibleWeekChange={setVisibleWeek}
+              renderWeek={(weekStart) => (
+                <WeekBoard
+                  habits={habits}
+                  store={store}
+                  storeVersion={version}
+                  weekStart={weekStart}
+                  today={today}
+                  countTextMode={snapshot.settings.countTextMode}
+                  showLabels={false}
+                  onCycle={handleCycle}
+                  onLongPress={handleLongPress}
+                />
+              )}
             />
-          )}
-        />
+          </div>
+        </div>
       )}
       {popover && (
         <SlotPopover

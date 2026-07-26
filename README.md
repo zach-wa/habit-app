@@ -20,6 +20,18 @@ npm run seed    # populate the 5 design-reference example habits with sample his
 
 The app requires a running Supabase project and a valid `APP_TOKEN` to load past the token gate — there's no offline/mock mode in the shipped app (mock data exists only in tests).
 
+## Deploying to Vercel
+
+Exactly three environment variables, all server-only — set these as **Production** env vars in the Vercel project dashboard (Settings → Environment Variables). No `NEXT_PUBLIC_*` variable is needed for anything: the app never ships a Supabase key to the browser (see "No client-side Supabase key" below).
+
+| Name | Where to get it |
+|---|---|
+| `SUPABASE_URL` | Supabase dashboard → Settings → API → Project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase dashboard → Settings → API → `service_role` secret key |
+| `APP_TOKEN` | Any secret string you choose (`openssl rand -hex 32`) — this is what gates the token screen and the Siri endpoint |
+
+Before the first deploy, confirm `supabase/migrations/0001_init_schema.sql` has been run against whichever Supabase project these env vars point at (see "Setup" above) — there's no migration runner, so a fresh Supabase project needs this pasted into its SQL editor manually.
+
 ## Siri Shortcut endpoint
 
 `POST /api/log` logs a habit by voice. Build two Shortcuts per person against this — one for tasks isn't a thing here, it's just "Add WAWAA-style" one-shot logging: dictate a habit name, optionally a count, and it increments that habit's current period.
@@ -73,4 +85,4 @@ Speak `message` back via the Shortcut for the "Gym logged, 2 of 3 this week"-sty
 
 ## Known gaps
 
-PWA shell (manifest, service worker, offline caching, install icon) and the settings screen are not yet built — see the task list / commit history for current status. Notifications, a yearly view, elapsed-mode every-N, and multi-user auth are deliberately out of scope (brief §12).
+Notifications, a yearly view, elapsed-mode every-N, and multi-user auth are deliberately out of scope (brief §12).

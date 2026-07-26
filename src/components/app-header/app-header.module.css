@@ -8,6 +8,7 @@
 .month {
   font-size: 17px;
   font-weight: 600;
+  color: var(--dim-t);
 }
 
 .month span {
@@ -21,9 +22,7 @@
   border-radius: 50%;
   background: var(--socket);
   color: var(--dim-t);
-  font-size: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
-  transform: translateY(6px);
 }

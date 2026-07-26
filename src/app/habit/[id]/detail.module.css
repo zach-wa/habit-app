@@ -59,8 +59,16 @@
 .side {
   margin-left: auto;
   display: flex;
-  gap: 22px;
+  gap: 14px;
   text-align: right;
+}
+
+.stat {
+  /* Fixed width, sized for the longest possible label across all three
+     columns ("30 days"/"90 days") — not the current text — so cycling the
+     rate stat's window label (item 1) never shifts best/total sideways. */
+  width: 52px;
+  flex-shrink: 0;
 }
 
 .sideV {
@@ -73,6 +81,7 @@
   font-size: 10px;
   color: var(--dim-t);
   margin-top: 2px;
+  white-space: nowrap;
 }
 
 .histhdr {
@@ -91,12 +100,13 @@
 }
 
 .wlbl {
-  width: 70px;
+  width: 74px;
   font-size: 10px;
   color: var(--dim-t);
   flex-shrink: 0;
   text-align: left;
-  padding-right: 10px;
+  padding-right: 6px;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
